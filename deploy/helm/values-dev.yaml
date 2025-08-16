@@ -49,3 +49,11 @@ probes:
     timeoutSeconds: 2
     failureThreshold: 30
 
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8000
+  annotations: {}
+  # For Azure LoadBalancer, set type: LoadBalancer and optionally loadBalancerIP
+  loadBalancerIP: ""
+
