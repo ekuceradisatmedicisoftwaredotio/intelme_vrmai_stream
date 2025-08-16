@@ -161,7 +161,30 @@ jobs:
             --namespace "$NAMESPACE" \
             --set image.repository="$ACR_LOGIN/$IMAGE_NAME" \
             --set image.tag="$IMG_TAG" \
-            --atomic --wait --timeout 5m \
+            --atomic --wait --timeout 10m \
             -f "$CHART_PATH/values-dev.yaml"
+
+      - name: Diagnose failed rollout
+        if: failure()
+        env:
+          KUBECONFIG: ${{ runner.temp }}/kubeconfig
+        run: |
+          set -euo pipefail
+          echo "Dumping namespace objects..."
+          kubectl -n "$NAMESPACE" get all -o wide || true
+          echo
+          echo "Recent events:"
+          kubectl -n "$NAMESPACE" get events --sort-by=.lastTimestamp | tail -n 200 || true
+          echo
+          echo "Rollout status (if deployment exists):"
+          kubectl -n "$NAMESPACE" rollout status deploy/"$CHART_RELEASE" --timeout=60s || true
+          echo
+          echo "Describe and logs for pods of this release:"
+          SEL="app.kubernetes.io/instance=$CHART_RELEASE"
+          kubectl -n "$NAMESPACE" get pods -l "$SEL" -o name | while read -r P; do
+            echo "--- $P"
+            kubectl -n "$NAMESPACE" describe "$P" | tail -n 150 || true
+            kubectl -n "$NAMESPACE" logs "$P" --tail=200 || true
+          done
 
 
