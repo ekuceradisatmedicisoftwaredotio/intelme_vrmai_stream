@@ -91,12 +91,27 @@ jobs:
             echo "Ensure namespace $NAMESPACE exists..."
             kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
 
-            echo "Reading secrets from Key Vault $KV_NAME via az..."
-            OPENAI_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n OPENAI--API--KEY --query value -o tsv || echo "")
-            PINECONE_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n PINECONE--API--KEY --query value -o tsv || echo "")
-            SB_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n AZURE--SERVICE--BUS--CONNECTION --query value -o tsv || echo "")
-            COSMOS_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n AZURE--COSMOS--CONNECTION --query value -o tsv || echo "")
-            REDIS_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n REDIS--URL --query value -o tsv || echo "")
+            echo "Reading secrets from Key Vault $KV_NAME via az (with fallbacks from GitHub Secrets)..."
+            if az keyvault show -n "$KV_NAME" >/dev/null 2>&1; then
+              OPENAI_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n OPENAI--API--KEY --query value -o tsv || echo "")
+              PINECONE_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n PINECONE--API--KEY --query value -o tsv || echo "")
+              SB_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n AZURE--SERVICE--BUS--CONNECTION --query value -o tsv || echo "")
+              COSMOS_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n AZURE--COSMOS--CONNECTION --query value -o tsv || echo "")
+              REDIS_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n REDIS--URL --query value -o tsv || echo "")
+            else
+              OPENAI_VAR=""
+              PINECONE_VAR=""
+              SB_VAR=""
+              COSMOS_VAR=""
+              REDIS_VAR=""
+            fi
+
+            # Fallbacks from GitHub secrets when KV not accessible or values are empty
+            : "${OPENAI_VAR:=${OPENAI_FALLBACK:-}}"
+            : "${PINECONE_VAR:=${PINECONE_FALLBACK:-}}"
+            : "${SB_VAR:=${AZURE_SERVICE_BUS_CONNECTION_FALLBACK:-}}"
+            : "${COSMOS_VAR:=${AZURE_COSMOS_CONNECTION_FALLBACK:-}}"
+            : "${REDIS_VAR:=${REDIS_URL_FALLBACK:-}}"
 
             echo "Sync k8s secret..."
             kubectl -n "$NAMESPACE" delete secret streamllm-secrets --ignore-not-found
@@ -114,5 +129,11 @@ jobs:
               --set image.tag="$IMG_TAG" \
               --atomic --wait --timeout 5m \
               -f "$CHART_PATH/values-dev.yaml"
+        env:
+          OPENAI_FALLBACK: ${{ secrets.OPENAI_API_KEY }}
+          PINECONE_FALLBACK: ${{ secrets.PINECONE_API_KEY }}
+          AZURE_SERVICE_BUS_CONNECTION_FALLBACK: ${{ secrets.AZURE_SERVICE_BUS_CONNECTION }}
+          AZURE_COSMOS_CONNECTION_FALLBACK: ${{ secrets.AZURE_COSMOS_CONNECTION }}
+          REDIS_URL_FALLBACK: ${{ secrets.REDIS_URL }}
 
 
