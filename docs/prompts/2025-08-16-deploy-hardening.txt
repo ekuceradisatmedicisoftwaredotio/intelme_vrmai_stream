@@ -1,0 +1,32 @@
+Ticket
+- Epic: Deploy hardening & Helm https://github.com/Medici-AI/intelmevrmai/issues/3
+- Project: IntelMe VRMAI Roadmap https://github.com/orgs/Medici-AI/projects/2
+- CI Run: https://github.com/Medici-AI/intelmevrmai/actions/runs/17011582164
+
+Context
+- Add readiness/liveness/startup probes and a /health endpoint to improve rollout safety.
+
+Preconditions
+- AKS credentials available to CI via AZURE_CREDENTIALS
+- Cluster reachable; namespace exists or will be created
+
+Instructions
+- Edit Helm chart to include probes controlled by values
+  - File: deploy/helm/templates/deployment.yaml (add probes)
+  - File: deploy/helm/values-dev.yaml (add probes config)
+- Add FastAPI health endpoint
+  - File: src/app/api_gateway.py
+  - Endpoint: GET /health -> {"status":"ok"}
+- Push to main to trigger CI
+  - ACR build, AKS kubeconfig to runner, Helm upgrade --atomic --wait
+
+Validation
+- CI green (see run link above)
+- kubectl describe pod shows probes configured
+- GET /health returns 200 with {"status":"ok"}
+
+Rollback
+- helm rollback streamllm
+
+Notes
+- Probes can be tuned via values; default path: /health
