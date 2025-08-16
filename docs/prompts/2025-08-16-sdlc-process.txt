@@ -1,0 +1,97 @@
+Title
+- SDLC Prompt and Operating Model for IntelMe VRMAI
+
+Purpose
+- Capture the repeatable process to plan, build, test, deploy, and document work so future contributors (human or AI) can reproduce outcomes consistently.
+
+Definitions (Agile)
+- Epic: A large, outcome-oriented body of work that spans multiple tasks; has clear business/technical goals and acceptance criteria; time horizon weeks.
+- Task/Issue: A small, independently testable unit of work that contributes to an epic; time horizon hours–days; has unambiguous Definition of Done.
+
+Planning (use GitHub Projects v2)
+- Create an epic issue with:
+  - Acceptance criteria (observable, testable)
+  - Links to designs/diagrams if relevant
+  - Labels: epic, area/*, priority/P0–P2
+  - Milestone: M1 (Bootstrap) or M2 (Hardening), etc.
+  - Add the epic to project "IntelMe VRMAI Roadmap"
+- Break down epic into tasks/issues (3–7 typical), each with:
+  - Clear objective, acceptance criteria, and validation steps
+  - Labels: task, area/*, priority, and Size (story points as a number in the project field)
+  - Link tasks under the epic body as a checklist
+
+Development workflow
+- Branching
+  - feature/<short-epic-or-task-slug>-<issue#>
+  - One task per PR; reference issue in commits (e.g., "refs #123")
+- Coding standards (Clean Code)
+  - Python 3.11, type hints for public functions/classes; avoid "any"; small functions; early returns; clear names; meaningful errors; no TODOs left
+  - Tests first or in the same PR (unit + integration)
+  - Log in structured JSON with levels; no secrets in logs
+- Commit messages
+  - Conventional style where possible (feat|fix|ci|docs|refactor|chore): short summary + optional body
+
+Testing
+- Unit tests: pytest; deterministic; mock external services (OpenAI, Pinecone, Azure)
+- Integration tests: minimal happy-path flows against ephemeral resources or mocks; never require production credentials
+- Coverage: aim ≥80% for changed lines; prioritize critical paths
+- Test data: stored under tests/fixtures; no secrets; use .env.example when needed
+
+CI/CD (GitHub Actions)
+- Stages
+  - test: install deps, run pytest -q tests
+  - build_deploy: depends on test success
+    - Azure login via AZURE_CREDENTIALS service principal
+    - Build container via ACR build; tag with short SHA
+    - Get AKS kubeconfig to $RUNNER_TEMP/kubeconfig
+    - Sync Kubernetes Secret from Key Vault (fallback to repo secrets only during bootstrap)
+    - Deploy with Helm on the runner using --atomic --wait --timeout 5m
+- Rollback: helm rollback <release> (e.g., streamllm)
+- Gating
+  - main branch only; manual workflow_dispatch for redeploys; approvals for prod
+
+Azure standards (Microsoft guidance)
+- Security
+  - Least-privilege service principal; roles: Contributor (RG scope), AcrPush (ACR), AKS Cluster User Role (AKS), Key Vault Secrets User (KV)
+  - Secrets in Key Vault; mount/inject as K8s Secret; never commit secrets
+- AKS
+  - Probes: liveness/readiness/startup; resource requests/limits; namespaces per env
+  - RBAC enabled; network policies where applicable; private ACR where possible
+- Images & registry
+  - Tag: <short_sha>; immutable deployments
+- Observability
+  - Structured logs; baseline alert on CrashLoopBackOff; Azure Monitor preferred
+
+Definition of Done (task)
+- Code merged to main; tests green in CI; deployment successful to target env
+- Project item moved to "Done"; comment posted with:
+  - What changed, how validated, links to Actions run and commit/PR
+- A prompt entry added under docs/prompts/ with ticket links and exact steps
+
+Definition of Done (epic)
+- All child tasks done; epic acceptance criteria met in deployed environment
+- Wiki page created under the repo Wiki summarizing design, operations, and runbook; link added to the epic and related prompts
+
+PR & review
+- At least one review for non-trivial changes; squash-merge preferred
+- CI checks required: tests, lint/type (if enabled), build
+
+Versioning & releases
+- Semver for user-facing releases (tags); containers always tagged by commit SHA; optional latest tag for dev
+
+Incident response & rollback
+- Rollback via Helm; if needed, revert commit; document in epic/task comments and, if material, in Wiki
+
+Prompt template (for future AI work)
+- When starting a new task, use this pattern:
+  1) Read the epic and task; restate acceptance criteria
+  2) Scan the codebase (src/, deploy/helm/, .github/workflows/)
+  3) Implement minimal changes with Clean Code principles and typing
+  4) Add/adjust unit tests (pytest) and integration tests if relevant
+  5) Run locally (pytest) and update docs/prompts with exact steps taken
+  6) Commit with refs to issue; push and watch Actions logs
+  7) On green pipeline, move task to Done; comment what changed and how to verify
+
+Notes
+- Keep the prompts folder up to date; instructions are as important as code
+- Prefer automation over manual steps; document any required manual action explicitly
