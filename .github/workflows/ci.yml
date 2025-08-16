@@ -131,9 +131,14 @@ jobs:
       - name: Setup Helm
         uses: azure/setup-helm@v4
 
+      - name: Set kubeconfig for runner
+        run: |
+          set -euo pipefail
+          az aks get-credentials -g "$RG_NAME" -n "$AKS_NAME" --overwrite-existing --file "$RUNNER_TEMP/kubeconfig"
+
       - name: Deploy with Helm on runner
         env:
-          KUBECONFIG: ${{ github.workspace }}/kubeconfig
+          KUBECONFIG: ${{ runner.temp }}/kubeconfig
           ACR_LOGIN: ${{ steps.prepare.outputs.acr_login }}
           IMG_TAG: ${{ steps.prepare.outputs.img_tag }}
         run: |
