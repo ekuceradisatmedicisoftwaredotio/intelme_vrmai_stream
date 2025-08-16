@@ -160,6 +160,11 @@ async def ingest_publish(event: MessageIn) -> Dict[str, Any]:
     return {"published": True}
 
 
+@app.get("/health")
+async def health() -> Dict[str, str]:
+    return {"status": "ok"}
+
+
 @app.on_event("startup")
 async def startup_consumer() -> None:
     # Optionally start a background consumer for Service Bus subscription

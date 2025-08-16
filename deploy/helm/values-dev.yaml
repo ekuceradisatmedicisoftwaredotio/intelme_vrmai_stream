@@ -30,3 +30,22 @@ secretEnv:
   - name: AZURE_COSMOS_CONNECTION
     key: AZURE--COSMOS--CONNECTION
 
+probes:
+  enabled: true
+  path: /health
+  liveness:
+    initialDelaySeconds: 10
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+  readiness:
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 3
+  startup:
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 30
+
