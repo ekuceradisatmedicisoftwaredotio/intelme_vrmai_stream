@@ -157,6 +157,22 @@ jobs:
         run: |
           set -euo pipefail
           helm version
+          echo "Preflight: check if release is stuck (pending-*) and recover if needed..."
+          if helm status "$CHART_RELEASE" -n "$NAMESPACE" -o json >/dev/null 2>&1; then
+            STATUS=$(helm status "$CHART_RELEASE" -n "$NAMESPACE" -o json | jq -r '.info.status // .status // ""')
+            echo "Current release status: $STATUS"
+            if echo "$STATUS" | grep -q '^pending-'; then
+              echo "Release is pending; attempting rollback to last deployed revision..."
+              LAST_DEPLOYED=$(helm history "$CHART_RELEASE" -n "$NAMESPACE" -o json | jq -r '[.[] | select(.status=="deployed")] | last | .revision // empty')
+              if [ -n "$LAST_DEPLOYED" ]; then
+                echo "Rolling back to revision $LAST_DEPLOYED ..."
+                helm rollback "$CHART_RELEASE" "$LAST_DEPLOYED" -n "$NAMESPACE" --wait --timeout 5m || true
+              else
+                echo "No deployed revision found; uninstalling stuck release..."
+                helm uninstall "$CHART_RELEASE" -n "$NAMESPACE" --wait || true
+              fi
+            fi
+          fi
           helm upgrade --install "$CHART_RELEASE" "$CHART_PATH" \
             --namespace "$NAMESPACE" \
             --set image.repository="$ACR_LOGIN/$IMAGE_NAME" \
