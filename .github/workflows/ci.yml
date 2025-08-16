@@ -52,9 +52,20 @@ jobs:
 
       - name: Validate Azure context and resources
         uses: azure/cli@v2
+        env:
+          AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
         with:
           inlineScript: |
             set -euo pipefail
+            # Ensure login inside container (fallback)
+            if ! az account show >/dev/null 2>&1; then
+              if [ -n "${AZURE_CREDENTIALS:-}" ]; then
+                CLIENT_ID=$(python -c "import json,os;print(json.loads(os.environ['AZURE_CREDENTIALS'])['clientId'])")
+                CLIENT_SECRET=$(python -c "import json,os;print(json.loads(os.environ['AZURE_CREDENTIALS'])['clientSecret'])")
+                TENANT_ID=$(python -c "import json,os;print(json.loads(os.environ['AZURE_CREDENTIALS'])['tenantId'])")
+                az login --service-principal -u "$CLIENT_ID" -p "$CLIENT_SECRET" --tenant "$TENANT_ID" >/dev/null
+              fi
+            fi
             echo "Azure account:" && az account show -o table || true
             echo "ACR info:" && az acr show -n "$ACR_NAME" -o table || true
             echo "AKS info:" && az aks show -g "$RG_NAME" -n "$AKS_NAME" -o table || true
@@ -63,10 +74,21 @@ jobs:
       - name: Build image, prepare kubeconfig, and sync secrets
         id: prepare
         uses: azure/cli@v2
+        env:
+          AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
         with:
           inlineScript: |
             set -euo pipefail
             set -x
+            # Ensure login inside container (fallback)
+            if ! az account show >/dev/null 2>&1; then
+              if [ -n "${AZURE_CREDENTIALS:-}" ]; then
+                CLIENT_ID=$(python -c "import json,os;print(json.loads(os.environ['AZURE_CREDENTIALS'])['clientId'])")
+                CLIENT_SECRET=$(python -c "import json,os;print(json.loads(os.environ['AZURE_CREDENTIALS'])['clientSecret'])")
+                TENANT_ID=$(python -c "import json,os;print(json.loads(os.environ['AZURE_CREDENTIALS'])['tenantId'])")
+                az login --service-principal -u "$CLIENT_ID" -p "$CLIENT_SECRET" --tenant "$TENANT_ID"
+              fi
+            fi
 
             echo "Resolve ACR login server..."
             ACR_LOGIN=$(az acr show -n "$ACR_NAME" --query loginServer -o tsv)
@@ -114,7 +136,6 @@ jobs:
             # Expose outputs for later steps
             echo "acr_login=$ACR_LOGIN" >> "$GITHUB_OUTPUT"
             echo "img_tag=$IMG_TAG" >> "$GITHUB_OUTPUT"
-        env: {}
 
       - name: Setup Helm
         uses: azure/setup-helm@v4
