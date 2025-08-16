@@ -14,6 +14,13 @@ COPY src /app/src
 COPY scripts/run_api.sh /app/scripts/run_api.sh
 RUN chmod +x /app/scripts/run_api.sh
 
+# Create non-root user
+RUN addgroup --system app && adduser --system --ingroup app --no-create-home app && \
+    mkdir -p /app && chown -R app:app /app
+
+# Drop privileges
+USER app
+
 EXPOSE 8000
-CMD ["uvicorn", "src.app.api_gateway:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "src.app.api_gateway:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful", "30"]
 
