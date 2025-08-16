@@ -1,0 +1,37 @@
+Ticket
+- Epic: CI/CD pipeline reliability https://github.com/Medici-AI/intelmevrmai/issues/2
+- Project: IntelMe VRMAI Roadmap https://github.com/orgs/Medici-AI/projects/2
+
+Context
+- Migrate from Azure DevOps to GitHub Actions
+- Add test stage and atomic Helm deploy to AKS
+
+Preconditions
+- Repo secrets set: AZURE_CREDENTIALS, ACR_NAME, RG_NAME, AKS_NAME, KV_NAME
+- Optional fallbacks: OPENAI_API_KEY, PINECONE_API_KEY, AZURE_SERVICE_BUS_CONNECTION, AZURE_COSMOS_CONNECTION, REDIS_URL
+
+Instructions
+- Create .github/workflows/ci.yml with:
+  - Job test: Python 3.11, pip install, pytest -q tests
+  - Job build_deploy: dependsOn test
+    - az login using AZURE_CREDENTIALS
+    - az acr build -> image tag = short SHA
+    - az aks get-credentials
+    - kubectl create ns (idempotent)
+    - Sync secrets from Key Vault (fallback to GH secrets if needed)
+    - Setup Helm on runner (azure/setup-helm@v4)
+    - KUBECONFIG=$RUNNER_TEMP/kubeconfig helm upgrade --install --atomic --wait
+
+Validation
+- Actions run green on main
+- kubectl rollout status succeeds
+
+Rollback
+- helm rollback streamllm
+
+Wiki
+- Add a deployment runbook page and link here after creation
+
+Notes
+- Avoid installing helm inside azure/cli container; use setup-helm action
+- Use defaults for non-sensitive env vars to avoid unbound var errors
