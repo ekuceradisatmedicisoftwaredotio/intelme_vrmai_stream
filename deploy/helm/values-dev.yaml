@@ -57,3 +57,12 @@ service:
   # For Azure LoadBalancer, set type: LoadBalancer and optionally loadBalancerIP
   loadBalancerIP: ""
 
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  annotations: {}
+  tls:
+    enabled: false
+    secretName: ""
+
