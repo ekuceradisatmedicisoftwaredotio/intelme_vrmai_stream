@@ -85,6 +85,9 @@ jobs:
 
             echo "Install Helm if missing..."
             if ! command -v helm >/dev/null 2>&1; then
+              if command -v apt-get >/dev/null 2>&1; then
+                apt-get update -y && apt-get install -y tar git
+              fi
               curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
             fi
 
