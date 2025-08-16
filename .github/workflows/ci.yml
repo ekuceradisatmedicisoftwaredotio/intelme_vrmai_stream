@@ -33,10 +33,10 @@ jobs:
     needs: test
     if: github.ref == 'refs/heads/main'
     env:
-      ACR_NAME: ${{ secrets.ACR_NAME }}
-      RG_NAME: ${{ secrets.RG_NAME }}
-      AKS_NAME: ${{ secrets.AKS_NAME }}
-      KV_NAME: ${{ secrets.KV_NAME }}
+      ACR_NAME: ${{ secrets.ACR_NAME || 'rmdevacr30204' }}
+      RG_NAME: ${{ secrets.RG_NAME || 'rmdev-rg' }}
+      AKS_NAME: ${{ secrets.AKS_NAME || 'rmdev-aks' }}
+      KV_NAME: ${{ secrets.KV_NAME || 'rmdev-kv' }}
       NAMESPACE: app-dev
       CHART_PATH: deploy/helm
       CHART_RELEASE: streamllm
