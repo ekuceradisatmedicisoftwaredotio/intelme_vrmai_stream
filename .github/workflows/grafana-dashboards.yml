@@ -1,0 +1,31 @@
+name: Grafana Dashboards
+on:
+  workflow_dispatch:
+    inputs:
+      grafanaName:
+        description: Azure Managed Grafana name
+        required: true
+        default: rmdev-grafana
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - name: Import dashboard
+        uses: azure/cli@v2
+        with:
+          inlineScript: |
+            set -euo pipefail
+            AMG='${{ inputs.grafanaName }}'
+            RG='${{ secrets.RG_NAME }}'
+            DASH_FILE='infra/observability/dashboards/fastapi-dashboard.json'
+            echo "Resolve Grafana endpoint and API..."
+            URL=$(az grafana show -g "$RG" -n "$AMG" --query properties.endpoint -o tsv)
+            echo "Grafana URL: $URL"
+            echo "Creating/Updating dashboard..."
+            # Use direct API with service account key if configured; here we rely on az grafana (AAD) pass-through where supported
+            az grafana dashboard import -g "$RG" -n "$AMG" --definition "$DASH_FILE" --overwrite true
