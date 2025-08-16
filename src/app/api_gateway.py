@@ -25,6 +25,32 @@ from ..services.session_events import SessionBroadcaster
 
 app = FastAPI(title="RM MVP API")
 
+# Metrics and logging setup (observability MVP)
+try:
+    # Expose Prometheus metrics at /metrics
+    from starlette_exporter import PrometheusMiddleware, handle_metrics
+
+    app.add_middleware(PrometheusMiddleware)
+    app.add_route("/metrics", handle_metrics)
+except Exception:
+    # If dependency missing at runtime, continue without metrics
+    pass
+
+try:
+    # Structured JSON logging for uvicorn access and app logs
+    import logging
+    from pythonjsonlogger import jsonlogger
+
+    logger = logging.getLogger()
+    if not any(isinstance(h, logging.StreamHandler) for h in logger.handlers):
+        handler = logging.StreamHandler()
+        formatter = jsonlogger.JsonFormatter("%(asctime)s %(levelname)s %(name)s %(message)s")
+        handler.setFormatter(formatter)
+        logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+except Exception:
+    pass
+
 reasoner = ReasonerService()
 rm_copy = RMCopyGraph()
 redis_client = RedisClient(load_settings().redis_url)
