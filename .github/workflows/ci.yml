@@ -87,27 +87,20 @@ jobs:
             echo "Ensure namespace $NAMESPACE exists..."
             KUBECONFIG="$GITHUB_WORKSPACE/kubeconfig" kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | KUBECONFIG="$GITHUB_WORKSPACE/kubeconfig" kubectl apply -f -
 
-            echo "Reading secrets from Key Vault $KV_NAME via az (with fallbacks from GitHub Secrets)..."
-            if az keyvault show -n "$KV_NAME" >/dev/null 2>&1; then
-              OPENAI_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n OPENAI--API--KEY --query value -o tsv || echo "")
-              PINECONE_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n PINECONE--API--KEY --query value -o tsv || echo "")
-              SB_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n AZURE--SERVICE--BUS--CONNECTION --query value -o tsv || echo "")
-              COSMOS_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n AZURE--COSMOS--CONNECTION --query value -o tsv || echo "")
-              REDIS_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n REDIS--URL --query value -o tsv || echo "")
-            else
-              OPENAI_VAR=""
-              PINECONE_VAR=""
-              SB_VAR=""
-              COSMOS_VAR=""
-              REDIS_VAR=""
+            echo "Reading secrets from Key Vault $KV_NAME via az (strict)..."
+            if ! az keyvault show -n "$KV_NAME" >/dev/null 2>&1; then
+              echo "Key Vault $KV_NAME not found in subscription; failing" >&2
+              exit 1
             fi
-
-            # Fallbacks from GitHub secrets when KV not accessible or values are empty
-            : "${OPENAI_VAR:=${OPENAI_FALLBACK:-}}"
-            : "${PINECONE_VAR:=${PINECONE_FALLBACK:-}}"
-            : "${SB_VAR:=${AZURE_SERVICE_BUS_CONNECTION_FALLBACK:-}}"
-            : "${COSMOS_VAR:=${AZURE_COSMOS_CONNECTION_FALLBACK:-}}"
-            : "${REDIS_VAR:=${REDIS_URL_FALLBACK:-}}"
+            OPENAI_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n OPENAI--API--KEY --query value -o tsv)
+            PINECONE_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n PINECONE--API--KEY --query value -o tsv)
+            SB_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n AZURE--SERVICE--BUS--CONNECTION --query value -o tsv)
+            COSMOS_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n AZURE--COSMOS--CONNECTION --query value -o tsv)
+            REDIS_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n REDIS--URL --query value -o tsv)
+            if [ -z "$OPENAI_VAR" ] || [ -z "$PINECONE_VAR" ] || [ -z "$SB_VAR" ] || [ -z "$COSMOS_VAR" ] || [ -z "$REDIS_VAR" ]; then
+              echo "One or more required secrets are empty; failing" >&2
+              exit 1
+            fi
 
             echo "Sync k8s secret..."
             KUBECONFIG="$GITHUB_WORKSPACE/kubeconfig" kubectl -n "$NAMESPACE" delete secret streamllm-secrets --ignore-not-found
@@ -121,12 +114,7 @@ jobs:
             # Expose outputs for later steps
             echo "acr_login=$ACR_LOGIN" >> "$GITHUB_OUTPUT"
             echo "img_tag=$IMG_TAG" >> "$GITHUB_OUTPUT"
-        env:
-          OPENAI_FALLBACK: ${{ secrets.OPENAI_API_KEY }}
-          PINECONE_FALLBACK: ${{ secrets.PINECONE_API_KEY }}
-          AZURE_SERVICE_BUS_CONNECTION_FALLBACK: ${{ secrets.AZURE_SERVICE_BUS_CONNECTION }}
-          AZURE_COSMOS_CONNECTION_FALLBACK: ${{ secrets.AZURE_COSMOS_CONNECTION }}
-          REDIS_URL_FALLBACK: ${{ secrets.REDIS_URL }}
+        env: {}
 
       - name: Setup Helm
         uses: azure/setup-helm@v4
