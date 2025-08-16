@@ -50,11 +50,22 @@ jobs:
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
+      - name: Validate Azure context and resources
+        uses: azure/cli@v2
+        with:
+          inlineScript: |
+            set -euo pipefail
+            echo "Azure account:" && az account show -o table || true
+            echo "ACR info:" && az acr show -n "$ACR_NAME" -o table || true
+            echo "AKS info:" && az aks show -g "$RG_NAME" -n "$AKS_NAME" -o table || true
+            echo "Key Vault info:" && az keyvault show -n "$KV_NAME" -o table || true
+
       - name: Build, fetch secrets, and deploy with Helm
         uses: azure/cli@v2
         with:
           inlineScript: |
             set -euo pipefail
+            set -x
 
             echo "Resolve ACR login server..."
             ACR_LOGIN=$(az acr show -n "$ACR_NAME" --query loginServer -o tsv)
@@ -103,4 +114,5 @@ jobs:
               --set image.tag="$IMG_TAG" \
               --atomic --wait --timeout 5m \
               -f "$CHART_PATH/values-dev.yaml"
+
 
