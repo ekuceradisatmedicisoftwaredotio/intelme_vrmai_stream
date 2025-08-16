@@ -1,0 +1,41 @@
+name: Infra Observability
+on:
+  workflow_dispatch:
+    inputs:
+      location:
+        description: Azure region
+        required: true
+        default: uaenorth
+      amwName:
+        description: Azure Monitor Workspace name
+        required: true
+        default: rmdev-amw
+      amgName:
+        description: Azure Managed Grafana name
+        required: true
+        default: rmdev-grafana
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Deploy Bicep (Observability)
+        uses: azure/cli@v2
+        with:
+          inlineScript: |
+            set -euo pipefail
+            LOCATION='${{ inputs.location }}'
+            AMW='${{ inputs.amwName }}'
+            AMG='${{ inputs.amgName }}'
+            RG='${{ secrets.RG_NAME }}'
+            echo "Ensure RG $RG in $LOCATION"
+            az group create -n "$RG" -l "$LOCATION" -o table
+            echo "Deploying bicep..."
+            az deployment group create -g "$RG" -f infra/observability/main.bicep -p location="$LOCATION" amwName="$AMW" amgName="$AMG" -o table
