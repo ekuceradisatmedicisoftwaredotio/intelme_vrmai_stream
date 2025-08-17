@@ -28,6 +28,8 @@ class Settings:
     # App
     environment: str = os.getenv("APP_ENV", "dev")
     log_level: str = os.getenv("LOG_LEVEL", "INFO")
+    elevenlabs_enabled: bool = os.getenv("ELEVENLABS_ENABLED", "false").lower() in ("1", "true", "yes")
+    elevenlabs_api_key: Optional[str] = None
 
     # Redis
     redis_url: Optional[str] = None
@@ -49,4 +51,6 @@ def load_settings() -> Settings:
         environment=os.getenv("APP_ENV", "dev"),
         log_level=os.getenv("LOG_LEVEL", "INFO"),
         redis_url=os.getenv("REDIS_URL"),
+        elevenlabs_enabled=os.getenv("ELEVENLABS_ENABLED", "false").lower() in ("1", "true", "yes"),
+        elevenlabs_api_key=os.getenv("ELEVENLABS_API_KEY"),
     )
