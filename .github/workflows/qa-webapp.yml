@@ -1,0 +1,67 @@
+name: QA WebApp
+
+on:
+  workflow_dispatch:
+    inputs:
+      imageTag:
+        description: 'Image tag to build and deploy'
+        required: false
+        default: 'qa-${{ github.sha }}'
+
+jobs:
+  build_push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - name: Get ACR login server
+        id: acr
+        run: |
+          set -euo pipefail
+          echo "server=${{ secrets.ACR_NAME }}.azurecr.io" >> $GITHUB_OUTPUT
+      - name: Build and push image
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.imageTag }}"
+          SERVER="${{ steps.acr.outputs.server }}"
+          az acr build -r ${{ secrets.ACR_NAME }} -t "$SERVER/streamllm-qa:$TAG" qa_webapp
+      - name: Publish artifact metadata
+        run: echo "imageTag=${{ inputs.imageTag }}" >> $GITHUB_OUTPUT
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build_push
+    steps:
+      - uses: actions/checkout@v4
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+      - name: Deploy Bicep for QA Web App
+        uses: azure/cli@v2
+        env:
+          RG_NAME: ${{ secrets.RG_NAME }}
+          KV_ID: ${{ secrets.KV_RESOURCE_ID }}
+          ACR_NAME: ${{ secrets.ACR_NAME }}
+        with:
+          inlineScript: |
+            set -euo pipefail
+            IMG_TAG='${{ inputs.imageTag }}'
+            ACR_LOGIN=$(az acr show -n "$ACR_NAME" --query loginServer -o tsv)
+            az deployment group create -g "$RG_NAME" -n qa-webapp-$(date +%s) \
+              -f infra/webapp/main.bicep \
+              -p location=$(az group show -n "$RG_NAME" --query location -o tsv) \
+                 baseName=streamllm \
+                 acrLoginServer="$ACR_LOGIN" \
+                 imageTag="$IMG_TAG" \
+                 keyVaultId="$KV_ID"
+      - name: Output Web App URL
+        run: |
+          set -euo pipefail
+          APP_NAME=streamllm-qa-app
+          HOST=$(az webapp show -g ${{ secrets.RG_NAME }} -n "$APP_NAME" --query defaultHostName -o tsv)
+          echo "QA URL: https://$HOST"
+
