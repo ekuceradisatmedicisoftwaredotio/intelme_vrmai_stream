@@ -186,6 +186,21 @@ async def ingest_publish(event: MessageIn) -> Dict[str, Any]:
     return {"published": True}
 
 
+@app.post("/calls/start")
+async def start_outbound_call(phone: Optional[str] = None) -> Dict[str, Any]:
+    """Initiate an outbound call via ElevenLabs.
+
+    - If ELEVENLABS_API_KEY is not set, runs in dry-run and returns a fake callId.
+    - If phone is not provided, uses ELEVENLABS_OUTBOUND_NUMBER from settings.
+    """
+    client = elevenlabs_client or ElevenLabsClient()
+    await client.connect()
+    call_id = await client.start_outbound_call(phone)
+    mode = "real" if bool(os.getenv("ELEVENLABS_API_KEY")) else "dry-run"
+    target = phone or load_settings().elevenlabs_default_number
+    return {"callId": call_id, "mode": mode, "target": target}
+
+
 @app.get("/health")
 async def health() -> Dict[str, str]:
     return {"status": "ok"}
