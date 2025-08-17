@@ -67,6 +67,13 @@ spec:
               value: {{ .Values.env.AZURE_SERVICE_BUS_TOPIC | quote }}
             - name: AZURE_SERVICE_BUS_SUB
               value: {{ .Values.env.AZURE_SERVICE_BUS_SUB | quote }}
+            - name: ELEVENLABS_ENABLED
+              value: {{ .Values.env.ELEVENLABS_ENABLED | quote }}
+            - name: ELEVENLABS_OUTBOUND_NUMBER
+              valueFrom:
+                secretKeyRef:
+                  name: streamllm-secrets
+                  key: {{ (index .Values.secretEnv 5).key }}
             - name: REDIS_URL
               valueFrom:
                 secretKeyRef:
@@ -92,6 +99,11 @@ spec:
                 secretKeyRef:
                   name: streamllm-secrets
                   key: {{ (index .Values.secretEnv 3).key }}
+            - name: ELEVENLABS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: streamllm-secrets
+                  key: {{ (index .Values.secretEnv 4).key }}
           resources:
 {{ toYaml .Values.resources | indent 12 }}
       volumes:

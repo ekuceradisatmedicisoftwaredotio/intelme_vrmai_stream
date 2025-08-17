@@ -123,6 +123,8 @@ jobs:
             SB_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n AZURE--SERVICE--BUS--CONNECTION --query value -o tsv)
             COSMOS_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n AZURE--COSMOS--CONNECTION --query value -o tsv)
             REDIS_VAR=$(az keyvault secret show --vault-name "$KV_NAME" -n REDIS--URL --query value -o tsv)
+            ELEVENLABS_API_KEY=$(az keyvault secret show --vault-name "$KV_NAME" -n ELEVENLABS--API--KEY --query value -o tsv || echo "")
+            ELEVENLABS_OUT_NUM=$(az keyvault secret show --vault-name "$KV_NAME" -n ELEVENLABS--OUTBOUND--NUMBER --query value -o tsv || echo "")
             if [ -z "$OPENAI_VAR" ] || [ -z "$PINECONE_VAR" ] || [ -z "$SB_VAR" ] || [ -z "$COSMOS_VAR" ] || [ -z "$REDIS_VAR" ]; then
               echo "One or more required secrets are empty; failing" >&2
               exit 1
@@ -135,7 +137,9 @@ jobs:
               --from-literal=PINECONE--API--KEY="$PINECONE_VAR" \
               --from-literal=AZURE--SERVICE--BUS--CONNECTION="$SB_VAR" \
               --from-literal=AZURE--COSMOS--CONNECTION="$COSMOS_VAR" \
-              --from-literal=REDIS--URL="$REDIS_VAR"
+              --from-literal=REDIS--URL="$REDIS_VAR" \
+              ${ELEVENLABS_API_KEY:+--from-literal=ELEVENLABS--API--KEY="$ELEVENLABS_API_KEY"} \
+              ${ELEVENLABS_OUT_NUM:+--from-literal=ELEVENLABS--OUTBOUND--NUMBER="$ELEVENLABS_OUT_NUM"}
 
             # Expose outputs for later steps
             echo "acr_login=$ACR_LOGIN" >> "$GITHUB_OUTPUT"
