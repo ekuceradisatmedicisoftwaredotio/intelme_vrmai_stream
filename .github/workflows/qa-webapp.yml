@@ -44,13 +44,14 @@ jobs:
         uses: azure/cli@v2
         env:
           RG_NAME: ${{ secrets.RG_NAME }}
-          KV_ID: ${{ secrets.KV_RESOURCE_ID }}
+          KV_NAME: ${{ secrets.KV_NAME }}
           ACR_NAME: ${{ secrets.ACR_NAME }}
         with:
           inlineScript: |
             set -euo pipefail
             IMG_TAG='${{ inputs.imageTag }}'
             ACR_LOGIN=$(az acr show -n "$ACR_NAME" --query loginServer -o tsv)
+            KV_ID=$(az keyvault show -n "$KV_NAME" --query id -o tsv)
             az deployment group create -g "$RG_NAME" -n qa-webapp-$(date +%s) \
               -f infra/webapp/main.bicep \
               -p location=$(az group show -n "$RG_NAME" --query location -o tsv) \
