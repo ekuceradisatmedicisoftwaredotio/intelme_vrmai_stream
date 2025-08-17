@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Callable, Optional, Dict, Any
 import logging
 import os
+from ..infrastructure.settings import load_settings
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,7 @@ class ElevenLabsClient:
             raise RuntimeError("ElevenLabsClient not connected")
         logger.info("Signal to ElevenLabs session %s: %s", session_id, payload)
 
-    async def start_outbound_call(self, phone_number: str) -> str:
+    async def start_outbound_call(self, phone_number: Optional[str] = None) -> str:
         """Starts an outbound call.
 
         In dry-run (no ELEVENLABS_API_KEY), returns a fake callId and logs intent.
@@ -46,6 +47,11 @@ class ElevenLabsClient:
         """
         if not self._connected:
             await self.connect()
+
+        if phone_number is None:
+            phone_number = load_settings().elevenlabs_default_number or ""
+        if not phone_number:
+            raise ValueError("phone_number not provided and ELEVENLABS_OUTBOUND_NUMBER not set")
 
         if not self._api_key:
             fake_call_id = f"dryrun-{phone_number.replace('+','').replace(' ', '')}"
