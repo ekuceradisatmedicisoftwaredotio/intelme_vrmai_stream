@@ -104,6 +104,58 @@ ws.onmessage = (ev) => {{
     return HTMLResponse(html)
 
 
+@app.get("/calls")
+async def calls_page() -> HTMLResponse:
+    html = """
+<!doctype html>
+<html>
+<head>
+  <meta charset='utf-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1'/>
+  <title>Start a Call</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 2rem; }
+    .card { max-width: 520px; padding: 1.5rem; border: 1px solid #ddd; border-radius: 12px; }
+    input { width: 100%; padding: 0.75rem; font-size: 1rem; border-radius: 8px; border: 1px solid #ccc; }
+    button { margin-top: 0.75rem; padding: 0.6rem 1rem; font-size: 1rem; border-radius: 8px; border: 0; background: #2563eb; color: #fff; cursor: pointer; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    pre { background: #0b1020; color: #cbd5e1; padding: 1rem; border-radius: 8px; overflow: auto; }
+  </style>
+  <script>
+    async function startCall() {
+      const phone = document.getElementById('phone').value.trim();
+      const btn = document.getElementById('btn');
+      const out = document.getElementById('out');
+      btn.disabled = true;
+      out.textContent = 'Requesting...';
+      try {
+        const qs = phone ? ('?phone=' + encodeURIComponent(phone)) : '';
+        const resp = await fetch('/calls/start' + qs, { method: 'POST' });
+        const data = await resp.json();
+        out.textContent = JSON.stringify(data, null, 2);
+      } catch (e) {
+        out.textContent = String(e);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+  </head>
+  <body>
+    <div class='card'>
+      <h2>Start a Call</h2>
+      <p>Enter a phone number in E.164 format (e.g. +447470367649). If left empty, the default <code>ELEVENLABS_OUTBOUND_NUMBER</code> will be used.</p>
+      <input id='phone' type='tel' placeholder='+447470367649' />
+      <button id='btn' onclick='startCall()'>Call Me</button>
+      <h3>Result</h3>
+      <pre id='out'></pre>
+    </div>
+  </body>
+</html>
+"""
+    return HTMLResponse(html)
+
+
 @app.websocket("/ws/{session_id}")
 async def session_ws(ws: WebSocket, session_id: str) -> None:
     await ws.accept()
