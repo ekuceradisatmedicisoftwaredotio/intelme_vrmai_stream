@@ -74,6 +74,7 @@ spec:
                 secretKeyRef:
                   name: streamllm-secrets
                   key: {{ (index .Values.secretEnv 5).key }}
+                  optional: true
             - name: REDIS_URL
               valueFrom:
                 secretKeyRef:
@@ -104,6 +105,7 @@ spec:
                 secretKeyRef:
                   name: streamllm-secrets
                   key: {{ (index .Values.secretEnv 4).key }}
+                  optional: true
           resources:
 {{ toYaml .Values.resources | indent 12 }}
       volumes:
