@@ -6,7 +6,7 @@ on:
       imageTag:
         description: 'Image tag to build and deploy'
         required: false
-        default: 'qa-${{ github.sha }}'
+        default: ''
 
 jobs:
   build_push:
@@ -26,10 +26,14 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${{ inputs.imageTag }}"
+          if [ -z "$TAG" ]; then TAG="qa-${GITHUB_SHA::7}"; fi
           SERVER="${{ steps.acr.outputs.server }}"
           az acr build -r ${{ secrets.ACR_NAME }} -t "$SERVER/streamllm-qa:$TAG" qa_webapp
       - name: Publish artifact metadata
-        run: echo "imageTag=${{ inputs.imageTag }}" >> $GITHUB_OUTPUT
+        run: |
+          TAG="${{ inputs.imageTag }}"
+          if [ -z "$TAG" ]; then TAG="qa-${GITHUB_SHA::7}"; fi
+          echo "imageTag=$TAG" >> $GITHUB_OUTPUT
 
   deploy:
     runs-on: ubuntu-latest
@@ -50,6 +54,7 @@ jobs:
           inlineScript: |
             set -euo pipefail
             IMG_TAG='${{ inputs.imageTag }}'
+            if [ -z "$IMG_TAG" ]; then IMG_TAG="qa-${GITHUB_SHA::7}"; fi
             ACR_LOGIN=$(az acr show -n "$ACR_NAME" --query loginServer -o tsv)
             KV_ID=$(az keyvault show -n "$KV_NAME" --query id -o tsv)
             az deployment group create -g "$RG_NAME" -n qa-webapp-$(date +%s) \
