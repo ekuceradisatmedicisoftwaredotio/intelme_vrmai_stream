@@ -45,7 +45,7 @@ jobs:
         uses: azure/login@v2
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
-      - name: Deploy Bicep for QA Web App
+      - name: Provision/Update QA WebApp via CLI
         uses: azure/cli@v2
         env:
           RG_NAME: ${{ secrets.RG_NAME }}
@@ -57,13 +57,43 @@ jobs:
             set -x
             IMG_TAG='${{ inputs.imageTag }}'
             if [ -z "$IMG_TAG" ]; then IMG_TAG="qa-${GITHUB_SHA::7}"; fi
-            ACR_LOGIN=$(az acr show -n "$ACR_NAME" --query loginServer -o tsv)
             LOCATION=$(az group show -n "$RG_NAME" --query location -o tsv)
-            echo "RG=$RG_NAME LOCATION=$LOCATION ACR=$ACR_NAME ACR_LOGIN=$ACR_LOGIN KV=$KV_NAME IMG_TAG=$IMG_TAG"
-            az deployment group create -g "$RG_NAME" -n qa-webapp-$(date +%s) \
-              --template-file infra/webapp/main.bicep \
-              --parameters location="$LOCATION" baseName=streamllm acrLoginServer="$ACR_LOGIN" acrName="$ACR_NAME" imageTag="$IMG_TAG" keyVaultName="$KV_NAME" \
-              --verbose
+            PLAN=streamllm-qa-plan
+            APP=streamllm-qa-app
+            ACR_LOGIN=$(az acr show -n "$ACR_NAME" --query loginServer -o tsv)
+            ACR_ID=$(az acr show -n "$ACR_NAME" --query id -o tsv)
+            KV_ID=$(az keyvault show -n "$KV_NAME" --query id -o tsv)
+
+            # Plan
+            az appservice plan show -g "$RG_NAME" -n "$PLAN" >/dev/null 2>&1 || \
+              az appservice plan create -g "$RG_NAME" -n "$PLAN" --location "$LOCATION" --sku P1v3 --is-linux
+
+            # Web App create if missing
+            if ! az webapp show -g "$RG_NAME" -n "$APP" >/dev/null 2>&1; then
+              az webapp create -g "$RG_NAME" -p "$PLAN" -n "$APP" --runtime "PYTHON|3.11"
+            fi
+
+            # Assign system identity
+            az webapp identity assign -g "$RG_NAME" -n "$APP"
+            PRINCIPAL=$(az webapp identity show -g "$RG_NAME" -n "$APP" --query principalId -o tsv)
+
+            # Roles for ACR pull and Key Vault
+            az role assignment create --assignee "$PRINCIPAL" --role "AcrPull" --scope "$ACR_ID" || true
+            az role assignment create --assignee "$PRINCIPAL" --role "Key Vault Secrets User" --scope "$KV_ID" || true
+
+            # Configure container and MI for ACR
+            az webapp config container set -g "$RG_NAME" -n "$APP" \
+              --docker-custom-image-name "$ACR_LOGIN/streamllm-qa:$IMG_TAG" \
+              --docker-registry-server-url "https://$ACR_LOGIN"
+            az resource update -g "$RG_NAME" --resource-type "Microsoft.Web/sites/config" -n "$APP/web" \
+              --set properties.acrUseManagedIdentityCreds=true
+
+            # App settings
+            KV_URI=$(az keyvault show -n "$KV_NAME" --query properties.vaultUri -o tsv)
+            az webapp config appsettings set -g "$RG_NAME" -n "$APP" --settings WEBSITES_PORT=8001 KEYVAULT_URI="$KV_URI"
+
+            # Restart to apply
+            az webapp restart -g "$RG_NAME" -n "$APP" || true
       - name: Output Web App URL
         run: |
           set -euo pipefail
