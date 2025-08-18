@@ -54,17 +54,16 @@ jobs:
         with:
           inlineScript: |
             set -euo pipefail
+            set -x
             IMG_TAG='${{ inputs.imageTag }}'
             if [ -z "$IMG_TAG" ]; then IMG_TAG="qa-${GITHUB_SHA::7}"; fi
             ACR_LOGIN=$(az acr show -n "$ACR_NAME" --query loginServer -o tsv)
+            LOCATION=$(az group show -n "$RG_NAME" --query location -o tsv)
+            echo "RG=$RG_NAME LOCATION=$LOCATION ACR=$ACR_NAME ACR_LOGIN=$ACR_LOGIN KV=$KV_NAME IMG_TAG=$IMG_TAG"
             az deployment group create -g "$RG_NAME" -n qa-webapp-$(date +%s) \
-              -f infra/webapp/main.bicep \
-              -p location=$(az group show -n "$RG_NAME" --query location -o tsv) \
-                 baseName=streamllm \
-                 acrLoginServer="$ACR_LOGIN" \
-                 acrName="$ACR_NAME" \
-                 imageTag="$IMG_TAG" \
-                 keyVaultName="$KV_NAME"
+              --template-file infra/webapp/main.bicep \
+              --parameters location="$LOCATION" baseName=streamllm acrLoginServer="$ACR_LOGIN" acrName="$ACR_NAME" imageTag="$IMG_TAG" keyVaultName="$KV_NAME" \
+              --verbose
       - name: Output Web App URL
         run: |
           set -euo pipefail
