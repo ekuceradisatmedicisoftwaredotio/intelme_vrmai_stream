@@ -57,14 +57,14 @@ jobs:
             IMG_TAG='${{ inputs.imageTag }}'
             if [ -z "$IMG_TAG" ]; then IMG_TAG="qa-${GITHUB_SHA::7}"; fi
             ACR_LOGIN=$(az acr show -n "$ACR_NAME" --query loginServer -o tsv)
-            KV_ID=$(az keyvault show -n "$KV_NAME" --query id -o tsv)
             az deployment group create -g "$RG_NAME" -n qa-webapp-$(date +%s) \
               -f infra/webapp/main.bicep \
               -p location=$(az group show -n "$RG_NAME" --query location -o tsv) \
                  baseName=streamllm \
                  acrLoginServer="$ACR_LOGIN" \
+                 acrName="$ACR_NAME" \
                  imageTag="$IMG_TAG" \
-                 keyVaultId="$KV_ID"
+                 keyVaultName="$KV_NAME"
       - name: Output Web App URL
         run: |
           set -euo pipefail
