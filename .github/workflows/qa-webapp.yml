@@ -58,6 +58,13 @@ jobs:
             IMG_TAG='${{ inputs.imageTag }}'
             if [ -z "$IMG_TAG" ]; then IMG_TAG="qa-${GITHUB_SHA::7}"; fi
             LOCATION=$(az group show -n "$RG_NAME" --query location -o tsv)
+            # Ensure required resource providers are registered
+            for RP in Microsoft.Web Microsoft.KeyVault Microsoft.ContainerRegistry; do
+              STATE=$(az provider show -n "$RP" --query registrationState -o tsv || echo "")
+              if [ "$STATE" != "Registered" ]; then
+                az provider register -n "$RP" --wait
+              fi
+            done
             PLAN=streamllm-qa-plan
             APP=streamllm-qa-app
             ACR_LOGIN=$(az acr show -n "$ACR_NAME" --query loginServer -o tsv)
