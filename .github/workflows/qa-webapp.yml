@@ -28,7 +28,8 @@ jobs:
           TAG="${{ inputs.imageTag }}"
           if [ -z "$TAG" ]; then TAG="qa-${GITHUB_SHA::7}"; fi
           SERVER="${{ steps.acr.outputs.server }}"
-          az acr build -r ${{ secrets.ACR_NAME }} -t "$SERVER/streamllm-qa:$TAG" qa_webapp
+          # Build from repo root to allow Dockerfile to COPY src/
+          az acr build -r ${{ secrets.ACR_NAME }} -t "$SERVER/streamllm-qa:$TAG" -f qa_webapp/Dockerfile .
       - name: Publish artifact metadata
         run: |
           TAG="${{ inputs.imageTag }}"
