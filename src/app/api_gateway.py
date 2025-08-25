@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import List, Dict, Any, Optional
 import asyncio
 import os
+import json
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
@@ -113,45 +114,251 @@ async def calls_page() -> HTMLResponse:
 <head>
   <meta charset='utf-8'>
   <meta name='viewport' content='width=device-width, initial-scale=1'/>
-  <title>Start a Call</title>
+  <title>ElevenLabs Call Manager</title>
   <style>
-    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 2rem; }
-    .card { max-width: 520px; padding: 1.5rem; border: 1px solid #ddd; border-radius: 12px; }
-    input { width: 100%; padding: 0.75rem; font-size: 1rem; border-radius: 8px; border: 1px solid #ccc; }
-    button { margin-top: 0.75rem; padding: 0.6rem 1rem; font-size: 1rem; border-radius: 8px; border: 0; background: #2563eb; color: #fff; cursor: pointer; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 2rem; background: #f8fafc; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .card { background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 1.5rem; }
+    .header { text-align: center; margin-bottom: 2rem; }
+    .header h1 { color: #1e293b; margin: 0; }
+    .header p { color: #64748b; margin: 0.5rem 0 0 0; }
+    
+    .call-form { display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: end; }
+    input { padding: 0.75rem; font-size: 1rem; border-radius: 8px; border: 1px solid #cbd5e1; }
+    button { padding: 0.75rem 1.5rem; font-size: 1rem; border-radius: 8px; border: 0; background: #2563eb; color: #fff; cursor: pointer; font-weight: 500; }
+    button:hover { background: #1d4ed8; }
     button:disabled { background: #94a3b8; cursor: not-allowed; }
-    pre { background: #0b1020; color: #cbd5e1; padding: 1rem; border-radius: 8px; overflow: auto; }
+    
+    .status { padding: 0.5rem 1rem; border-radius: 6px; font-weight: 500; margin: 1rem 0; }
+    .status.success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .status.error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .status.info { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
+    
+    .logs { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; font-family: 'Monaco', 'Menlo', monospace; font-size: 0.875rem; max-height: 400px; overflow-y: auto; }
+    .log-entry { margin: 0.25rem 0; padding: 0.25rem 0; border-bottom: 1px solid #334155; }
+    .log-time { color: #64748b; }
+    .log-level { font-weight: bold; }
+    .log-level.info { color: #38bdf8; }
+    .log-level.success { color: #4ade80; }
+    .log-level.error { color: #f87171; }
+    .log-level.warning { color: #fbbf24; }
+    
+    .transcripts { margin-top: 1rem; }
+    .transcript-entry { background: #f1f5f9; padding: 1rem; border-radius: 8px; margin: 0.5rem 0; border-left: 4px solid #3b82f6; }
+    .transcript-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+    .transcript-sender { font-weight: 600; color: #1e40af; }
+    .transcript-time { color: #64748b; font-size: 0.875rem; }
+    .transcript-text { color: #1e293b; line-height: 1.5; }
+    .transcript-metadata { margin-top: 0.5rem; padding: 0.5rem; background: #e2e8f0; border-radius: 4px; font-size: 0.875rem; color: #475569; }
+    
+    .analysis { margin-top: 1rem; }
+    .analysis-entry { background: #fef3c7; padding: 1rem; border-radius: 8px; margin: 0.5rem 0; border-left: 4px solid #f59e0b; }
+    .analysis-role { font-weight: 600; color: #92400e; text-transform: uppercase; font-size: 0.875rem; }
+    .analysis-text { color: #78350f; line-height: 1.5; margin-top: 0.5rem; }
+    
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+    
+    .clear-btn { background: #dc2626; margin-left: 0.5rem; }
+    .clear-btn:hover { background: #b91c1c; }
   </style>
+</head>
+<body>
+  <div class='container'>
+    <div class='header'>
+      <h1>🎯 ElevenLabs Call Manager</h1>
+      <p>Initiate outbound calls and monitor real-time conversation analysis</p>
+    </div>
+    
+    <div class='card'>
+      <h2>📞 Initiate Outbound Call</h2>
+      <div class='call-form'>
+        <div>
+          <label for='phone'>Phone Number (E.164 format)</label>
+          <input id='phone' type='tel' placeholder='+447470367649' />
+        </div>
+        <button id='btn' onclick='startCall()'>🚀 Start Call</button>
+      </div>
+      <div id='status'></div>
+    </div>
+    
+    <div class='grid'>
+      <div class='card'>
+        <h2>📊 Real-Time Logs</h2>
+        <button onclick='clearLogs()' class='clear-btn'>Clear</button>
+        <div id='logs' class='logs'></div>
+      </div>
+      
+      <div class='card'>
+        <h2>💬 Live Transcripts</h2>
+        <button onclick='clearTranscripts()' class='clear-btn'>Clear</button>
+        <div id='transcripts' class='transcripts'></div>
+      </div>
+    </div>
+    
+    <div class='card'>
+      <h2>🧠 Conversation Analysis</h2>
+      <div id='analysis' class='analysis'></div>
+    </div>
+  </div>
+
   <script>
+    let currentCallId = null;
+    let logs = [];
+    let transcripts = [];
+    let analysis = [];
+    
+    function log(level, message) {
+      const time = new Date().toLocaleTimeString();
+      const entry = { level, message, time };
+      logs.push(entry);
+      
+      const logsDiv = document.getElementById('logs');
+      const logEntry = document.createElement('div');
+      logEntry.className = 'log-entry';
+      logEntry.innerHTML = `
+        <span class='log-time'>[${time}]</span>
+        <span class='log-level ${level}'>[${level.toUpperCase()}]</span>
+        <span>${message}</span>
+      `;
+      logsDiv.appendChild(logEntry);
+      logsDiv.scrollTop = logsDiv.scrollHeight;
+    }
+    
+    function addTranscript(sessionId, sender, text, timestamp, metadata) {
+      const entry = { sessionId, sender, text, timestamp, metadata };
+      transcripts.push(entry);
+      
+      const transcriptsDiv = document.getElementById('transcripts');
+      const transcriptEntry = document.createElement('div');
+      transcriptEntry.className = 'transcript-entry';
+      
+      const metadataStr = metadata ? JSON.stringify(metadata, null, 2) : 'No metadata';
+      transcriptEntry.innerHTML = `
+        <div class='transcript-header'>
+          <span class='transcript-sender'>${sender}</span>
+          <span class='transcript-time'>${timestamp}</span>
+        </div>
+        <div class='transcript-text'>${text}</div>
+        <div class='transcript-metadata'>${metadataStr}</div>
+      `;
+      transcriptsDiv.appendChild(transcriptEntry);
+      transcriptsDiv.scrollTop = transcriptsDiv.scrollHeight;
+    }
+    
+    function addAnalysis(role, text) {
+      const entry = { role, text };
+      analysis.push(entry);
+      
+      const analysisDiv = document.getElementById('analysis');
+      const analysisEntry = document.createElement('div');
+      analysisEntry.className = 'analysis-entry';
+      analysisEntry.innerHTML = `
+        <div class='analysis-role'>${role}</div>
+        <div class='analysis-text'>${text}</div>
+      `;
+      analysisDiv.appendChild(analysisEntry);
+      analysisDiv.scrollTop = analysisDiv.scrollHeight;
+    }
+    
     async function startCall() {
       const phone = document.getElementById('phone').value.trim();
       const btn = document.getElementById('btn');
-      const out = document.getElementById('out');
+      const status = document.getElementById('status');
+      
+      if (!phone) {
+        status.innerHTML = '<div class="status error">Please enter a phone number</div>';
+        return;
+      }
+      
       btn.disabled = true;
-      out.textContent = 'Requesting...';
+      status.innerHTML = '<div class="status info">Initiating call...</div>';
+      
       try {
-        const qs = phone ? ('?phone=' + encodeURIComponent(phone)) : '';
-        const resp = await fetch('/calls/start' + qs, { method: 'POST' });
+        log('info', `Starting outbound call to ${phone}`);
+        
+        const resp = await fetch('/calls/start?phone=' + encodeURIComponent(phone), { method: 'POST' });
         const data = await resp.json();
-        out.textContent = JSON.stringify(data, null, 2);
+        
+        if (data.callId) {
+          currentCallId = data.callId;
+          status.innerHTML = `<div class="status success">Call initiated successfully! Call ID: ${data.callId}</div>`;
+          log('success', `Call started with ID: ${data.callId}`);
+          
+          if (data.mode === 'dry-run') {
+            log('warning', 'Running in dry-run mode - no real call placed');
+          } else {
+            log('success', 'Real call placed via ElevenLabs');
+          }
+        } else {
+          throw new Error('No call ID received');
+        }
       } catch (e) {
-        out.textContent = String(e);
+        status.innerHTML = `<div class="status error">Failed to start call: ${e.message}</div>`;
+        log('error', `Call start failed: ${e.message}`);
       } finally {
         btn.disabled = false;
       }
     }
+    
+    function clearLogs() {
+      logs = [];
+      document.getElementById('logs').innerHTML = '';
+    }
+    
+    function clearTranscripts() {
+      transcripts = [];
+      document.getElementById('transcripts').innerHTML = '';
+    }
+    
+    // WebSocket connection for real-time updates
+    let ws = null;
+    
+    function connectWebSocket() {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws/global`;
+      
+      ws = new WebSocket(wsUrl);
+      
+      ws.onopen = () => {
+        log('info', 'WebSocket connected - listening for real-time updates');
+      };
+      
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          
+          if (data.type === 'transcript') {
+            addTranscript(data.session_id, data.sender, data.text, data.timestamp, data.metadata);
+            log('info', `Transcript received: ${data.sender}: ${data.text}`);
+          } else if (data.type === 'analysis') {
+            addAnalysis(data.role, data.text);
+            log('info', `Analysis received: ${data.role}`);
+          } else if (data.type === 'call_status') {
+            log('info', `Call status update: ${data.status}`);
+          }
+        } catch (e) {
+          log('error', `Failed to parse WebSocket message: ${e.message}`);
+        }
+      };
+      
+      ws.onclose = () => {
+        log('warning', 'WebSocket disconnected - attempting to reconnect in 5s');
+        setTimeout(connectWebSocket, 5000);
+      };
+      
+      ws.onerror = (error) => {
+        log('error', `WebSocket error: ${error.message}`);
+      };
+    }
+    
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      log('info', 'ElevenLabs Call Manager initialized');
+      connectWebSocket();
+    });
   </script>
-  </head>
-  <body>
-    <div class='card'>
-      <h2>Start a Call</h2>
-      <p>Enter a phone number in E.164 format (e.g. +447470367649). If left empty, the default <code>ELEVENLABS_OUTBOUND_NUMBER</code> will be used.</p>
-      <input id='phone' type='tel' placeholder='+447470367649' />
-      <button id='btn' onclick='startCall()'>Call Me</button>
-      <h3>Result</h3>
-      <pre id='out'></pre>
-    </div>
-  </body>
+</body>
 </html>
 """
     return HTMLResponse(html)
@@ -166,6 +373,40 @@ async def session_ws(ws: WebSocket, session_id: str) -> None:
             await ws.receive_text()  # keepalive; client doesn't need to send
     except WebSocketDisconnect:
         await bus.unsubscribe(session_id, ws)
+
+
+# Global WebSocket connections for real-time updates
+global_connections: List[WebSocket] = []
+
+@app.websocket("/ws/global")
+async def global_ws(ws: WebSocket) -> None:
+    """Global WebSocket for broadcasting real-time updates to all clients."""
+    await ws.accept()
+    global_connections.append(ws)
+    try:
+        while True:
+            await ws.receive_text()  # keepalive
+    except WebSocketDisconnect:
+        global_connections.remove(ws)
+
+async def broadcast_to_all(data: Dict[str, Any]) -> None:
+    """Broadcast data to all connected global WebSocket clients."""
+    if not global_connections:
+        return
+    
+    message = json.dumps(data)
+    disconnected = []
+    
+    for connection in global_connections:
+        try:
+            await connection.send_text(message)
+        except Exception:
+            disconnected.append(connection)
+    
+    # Remove disconnected clients
+    for connection in disconnected:
+        if connection in global_connections:
+            global_connections.remove(connection)
 
 
 @app.post("/analyze/window")
@@ -294,6 +535,17 @@ async def elevenlabs_webhook(request: Request, x_elevenlabs_signature: Optional[
             text=str(data.get("text") or data.get("transcript") or data.get("message") or ""),
             metadata=data.get("metadata"),
         )
+        
+        # Broadcast transcript to all connected clients
+        await broadcast_to_all({
+            "type": "transcript",
+            "session_id": msg.session_id,
+            "sender": msg.sender,
+            "text": msg.text,
+            "timestamp": msg.timestamp.isoformat(),
+            "metadata": msg.metadata
+        })
+        
         closed, window = ingestion.add_event(msg)
         result: Optional[Dict[str, Any]] = None
         if closed and window is not None:
@@ -303,6 +555,17 @@ async def elevenlabs_webhook(request: Request, x_elevenlabs_signature: Optional[
             persist.save_result(window.session_id, result)
             await _maybe_send_elevenlabs_signal(window.session_id, identity, result)
             await bus.broadcast_json(window.session_id, {"type": "window_result", "window_end": window.window_end.isoformat(), "result": result})
+            
+            # Broadcast analysis results to all connected clients
+            if result and "results" in result:
+                for analysis_result in result["results"]:
+                    await broadcast_to_all({
+                        "type": "analysis",
+                        "role": analysis_result.get("role", "unknown"),
+                        "text": analysis_result.get("text", ""),
+                        "session_id": window.session_id
+                    })
+        
         return {"ok": True, "window_closed": bool(window), "result": result}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
