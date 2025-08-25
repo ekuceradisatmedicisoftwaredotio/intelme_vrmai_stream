@@ -290,91 +290,92 @@ jobs:
           
       - name: Deploy API Management for HTTPS
         run: |
-          echo "🚀 Deploying Azure API Management for HTTPS webhook support..."
+          echo "🚀 Deploying Azure API Management following Microsoft best practices..."
           echo "📍 Backend Service: http://$BACKEND_IP"
           
-          # Create backend service URL
+          # Check and handle existing deployments per Microsoft guidelines
+          DEPLOYMENT_NAME="apim-webhook-deployment-$(date +%s)"
           BACKEND_SERVICE_URL="http://$BACKEND_IP"
           
+          echo "🔍 Checking for existing deployments..."
+          if az deployment group show --resource-group rmdev-rg --name deploy-apim-https-ci >/dev/null 2>&1; then
+            echo "📋 Found existing deployment, checking status..."
+            EXISTING_STATUS=$(az deployment group show --resource-group rmdev-rg --name deploy-apim-https-ci --query properties.provisioningState --output tsv)
+            echo "📊 Existing deployment status: $EXISTING_STATUS"
+            
+            if [ "$EXISTING_STATUS" = "Running" ]; then
+              echo "⏳ Existing deployment is running, waiting for completion..."
+              az deployment group wait --resource-group rmdev-rg --name deploy-apim-https-ci --created --timeout 1800
+            fi
+          fi
+          
+          echo "🚀 Starting new APIM deployment with unique name: $DEPLOYMENT_NAME"
           az deployment group create \
             --resource-group rmdev-rg \
-            --template-file deploy/azure/api-gateway-https.bicep \
-            --name deploy-apim-https-ci \
-            --parameters backendServiceUrl="$BACKEND_SERVICE_URL"
+            --template-file deploy/azure/api-management-complete.bicep \
+            --name "$DEPLOYMENT_NAME" \
+            --parameters backendServiceUrl="$BACKEND_SERVICE_URL" \
+            --no-wait
           
-          echo "🔍 Getting API Management details..."
-          APIM_NAME=$(az deployment group show \
+          echo "⏳ Monitoring deployment progress..."
+          az deployment group wait \
             --resource-group rmdev-rg \
-            --name deploy-apim-https-ci \
-            --query properties.outputs.apimName.value \
+            --name "$DEPLOYMENT_NAME" \
+            --created \
+            --timeout 1800
+          
+          echo "🔍 Getting deployment outputs..."
+          WEBHOOK_URL=$(az deployment group show \
+            --resource-group rmdev-rg \
+            --name "$DEPLOYMENT_NAME" \
+            --query properties.outputs.webhookUrl.value \
             --output tsv)
           
-          echo "🎯 API Management Service: $APIM_NAME"
-          
-          echo "⏳ Waiting for API Management to be ready..."
-          # Wait for API Management to be fully deployed (can take 15-30 minutes)
-          for i in {1..60}; do
-            echo "⏳ Checking deployment status... attempt $i/60"
-            APIM_STATUS=$(az apim show --name "$APIM_NAME" --resource-group rmdev-rg --query provisioningState --output tsv 2>/dev/null || echo "Unknown")
-            echo "📊 Current status: $APIM_STATUS"
-            
-            if [ "$APIM_STATUS" = "Succeeded" ]; then
-              echo "✅ API Management is ready!"
-              break
-            elif [ "$i" -eq 60 ]; then
-              echo "❌ Timed out waiting for API Management deployment after 30 minutes"
-              echo "🔍 Checking deployment details..."
-              az deployment group show --resource-group rmdev-rg --name deploy-apim-https-ci --query properties.provisioningState --output tsv || true
-              exit 1
-            fi
-            
-            echo "⏳ Waiting 30 seconds before next check..."
-            sleep 30
-          done
-          
-          echo "🔍 Getting HTTPS endpoint..."
-          HTTPS_ENDPOINT=$(az deployment group show \
+          APIM_NAME=$(az deployment group show \
             --resource-group rmdev-rg \
-            --name deploy-apim-https-ci \
-            --query properties.outputs.httpsEndpoint.value \
+            --name "$DEPLOYMENT_NAME" \
+            --query properties.outputs.serviceName.value \
             --output tsv)
           
           echo "✅ API Management deployed successfully!"
-          echo "🌐 HTTPS Endpoint: $HTTPS_ENDPOINT"
-          echo "🔗 Webhook URL: $HTTPS_ENDPOINT/webhooks/elevenlabs"
+          echo "🎯 Service Name: $APIM_NAME"
+          echo "🔗 Webhook URL: $WEBHOOK_URL"
           echo ""
-          echo "📝 ElevenLabs webhook configuration:"
-          echo "   URL: $HTTPS_ENDPOINT/webhooks/elevenlabs"
-          echo "   Secret: webhook-secret-d2211b59ae580c8e865adfb026df5be5"
+          echo "📝 Configuration complete - use this webhook URL with ElevenLabs"
           
-          # Set output for other jobs
-          echo "HTTPS_ENDPOINT=$HTTPS_ENDPOINT" >> $GITHUB_ENV
-          echo "WEBHOOK_URL=$HTTPS_ENDPOINT/webhooks/elevenlabs" >> $GITHUB_ENV
+          # Set outputs
+          echo "WEBHOOK_URL=$WEBHOOK_URL" >> $GITHUB_ENV
+          echo "APIM_NAME=$APIM_NAME" >> $GITHUB_ENV
           
       - name: Update webhook documentation
         run: |
           echo "📝 Updating webhook documentation with new HTTPS endpoint..."
           WEBHOOK_URL="$WEBHOOK_URL"
           
-          # Update the webhook setup guide
-          sed -i "s|http://40.120.115.196/webhooks/elevenlabs|$WEBHOOK_URL|g" docs/elevenlabs-webhook-setup.md
+          # Update webhook endpoint in documentation if files exist
+          if [ -f "docs/elevenlabs-webhook-setup.md" ]; then
+            sed -i "s|http://[0-9.]\+/webhooks/elevenlabs|$WEBHOOK_URL|g" docs/elevenlabs-webhook-setup.md
+          fi
           
-          # Update the API gateway webhook endpoint documentation
-          sed -i "s|http://40.120.115.196/webhooks/elevenlabs|$WEBHOOK_URL|g" src/app/api_gateway.py
+          if [ -f "src/app/api_gateway.py" ]; then
+            sed -i "s|http://[0-9.]\+/webhooks/elevenlabs|$WEBHOOK_URL|g" src/app/api_gateway.py
+          fi
           
-          # Commit and push the updated documentation
+          # Commit changes if any
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add docs/elevenlabs-webhook-setup.md src/app/api_gateway.py
-          git commit -m "ci: Update webhook URLs to use HTTPS endpoint from Application Gateway" || echo "No changes to commit"
+          git add . || true
+          git commit -m "ci: Update webhook URLs to HTTPS endpoint from API Management" || echo "No changes to commit"
           git push origin main || echo "Push failed or no changes"
           
       - name: Notify deployment success
         run: |
           echo "🎉 Deployment completed successfully!"
           echo "🌐 Application deployed to AKS"
-          echo "🔒 HTTPS enabled via Azure Application Gateway"
+          echo "🔒 HTTPS enabled via Azure API Management"
           echo "🔗 Webhook endpoint: $WEBHOOK_URL"
-          echo "🔑 Webhook secret: webhook-secret-d2211b59ae580c8e865adfb026df5be5"
+          echo "🎯 API Management service: $APIM_NAME"
+          echo ""
+          echo "✅ Ready for ElevenLabs webhook integration!"
 
 
