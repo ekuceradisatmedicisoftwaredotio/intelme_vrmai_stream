@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.37.4.10188",
-      "templateHash": "17239965050078620946"
+      "templateHash": "13776888982106096470"
     }
   },
   "parameters": {
@@ -78,7 +78,7 @@
       "properties": {
         "publicIPAllocationMethod": "Static",
         "dnsSettings": {
-          "domainNameLabel": "streamllm-webhook-https"
+          "domainNameLabel": "[format('streamllm-webhook-apim-{0}', uniqueString(resourceGroup().id))]"
         }
       }
     },
