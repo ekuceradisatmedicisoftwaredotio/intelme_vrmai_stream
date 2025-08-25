@@ -300,8 +300,7 @@ jobs:
             --resource-group rmdev-rg \
             --template-file deploy/azure/api-gateway-https.bicep \
             --name deploy-apim-https-ci \
-            --parameters backendServiceUrl="$BACKEND_SERVICE_URL" \
-            --timeout 30m
+            --parameters backendServiceUrl="$BACKEND_SERVICE_URL"
           
           echo "🔍 Getting API Management details..."
           APIM_NAME=$(az deployment group show \
