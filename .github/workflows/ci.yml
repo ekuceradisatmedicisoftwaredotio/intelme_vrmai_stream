@@ -275,15 +275,44 @@ jobs:
             --name deploy-app-gateway-ci \
             --parameters backendIpAddress="$BACKEND_IP"
           
+          echo "🔍 Getting Application Gateway details..."
+          APP_GATEWAY_NAME=$(az deployment group show \
+            --resource-group rmdev-rg \
+            --name deploy-app-gateway-ci \
+            --query properties.outputs.appGatewayName.value \
+            --output tsv)
+          
+          echo "🎯 Application Gateway: $APP_GATEWAY_NAME"
+          
+          echo "🔧 Configuring Application Gateway routing rules..."
+          
+          # Add HTTP listener
+          az network application-gateway http-listener create \
+            --resource-group rmdev-rg \
+            --gateway-name "$APP_GATEWAY_NAME" \
+            --name httpListener \
+            --frontend-port httpPort \
+            --frontend-ip frontendIPConfig
+            
+          # Add routing rule
+          az network application-gateway rule create \
+            --resource-group rmdev-rg \
+            --gateway-name "$APP_GATEWAY_NAME" \
+            --name httpRule \
+            --http-listener httpListener \
+            --backend-pool backendPool \
+            --backend-http-settings httpSettings \
+            --priority 100
+            
           echo "🔍 Getting HTTPS endpoint..."
           HTTPS_ENDPOINT=$(az deployment group show \
             --resource-group rmdev-rg \
             --name deploy-app-gateway-ci \
-            --query properties.outputs.httpsEndpoint.value \
+            --query properties.outputs.httpEndpoint.value \
             --output tsv)
           
-          echo "✅ Application Gateway deployed successfully!"
-          echo "🌐 HTTPS Endpoint: $HTTPS_ENDPOINT"
+          echo "✅ Application Gateway deployed and configured successfully!"
+          echo "🌐 HTTP Endpoint: $HTTPS_ENDPOINT"
           echo "🔗 Webhook URL: $HTTPS_ENDPOINT/webhooks/elevenlabs"
           echo ""
           echo "📝 ElevenLabs webhook configuration:"
