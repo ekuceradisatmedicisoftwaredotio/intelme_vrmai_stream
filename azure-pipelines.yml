@@ -72,6 +72,9 @@ stages:
                 SB_VAR=$(az keyvault secret show --vault-name $(KV_NAME) -n AZURE--SERVICE--BUS--CONNECTION --query value -o tsv || echo "")
                 COSMOS_VAR=$(az keyvault secret show --vault-name $(KV_NAME) -n AZURE--COSMOS--CONNECTION --query value -o tsv || echo "")
                 REDIS_VAR=$(az keyvault secret show --vault-name $(KV_NAME) -n REDIS--URL --query value -o tsv || echo "")
+                ELEVENLABS_API_KEY=$(az keyvault secret show --vault-name $(KV_NAME) -n ELEVENLABS--API--KEY --query value -o tsv || echo "")
+                ELEVENLABS_OUTBOUND_NUMBER=$(az keyvault secret show --vault-name $(KV_NAME) -n ELEVENLABS--OUTBOUND--NUMBER --query value -o tsv || echo "+441218161973")
+                ELEVENLABS_WEBHOOK_SECRET=$(az keyvault secret show --vault-name $(KV_NAME) -n ELEVENLABS--WEBHOOK--SECRET --query value -o tsv || echo "")
 
                 echo "Resolve ACR login server..."
                 ACR_LOGIN=$(az acr show -n $(ACR_NAME) --query loginServer -o tsv)
@@ -94,7 +97,10 @@ stages:
                   --from-literal=PINECONE--API--KEY="$PINECONE_VAR" \
                   --from-literal=AZURE--SERVICE--BUS--CONNECTION="$SB_VAR" \
                   --from-literal=AZURE--COSMOS--CONNECTION="$COSMOS_VAR" \
-                  --from-literal=REDIS--URL="$REDIS_VAR"
+                  --from-literal=REDIS--URL="$REDIS_VAR" \
+                  --from-literal=ELEVENLABS--API--KEY="$ELEVENLABS_API_KEY" \
+                  --from-literal=ELEVENLABS--OUTBOUND--NUMBER="$ELEVENLABS_OUTBOUND_NUMBER" \
+                  --from-literal=ELEVENLABS--WEBHOOK--SECRET="$ELEVENLABS_WEBHOOK_SECRET"
 
                 echo "Helm upgrade..."
                 helm upgrade --install $(CHART_RELEASE) $(CHART_PATH) \
