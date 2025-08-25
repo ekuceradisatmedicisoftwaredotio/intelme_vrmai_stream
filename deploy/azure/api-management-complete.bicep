@@ -72,18 +72,9 @@ resource elevenLabsOperation 'Microsoft.ApiManagement/service/apis/operations@20
   }
 }
 
-// Backend configuration
-resource backend 'Microsoft.ApiManagement/service/backends@2023-05-01-preview' = {
-  parent: apiManagement
-  name: 'aks-backend'
-  properties: {
-    description: 'AKS backend service'
-    url: backendServiceUrl
-    protocol: 'http'
-  }
-}
+// Backend configuration removed - using direct base-url in policy instead
 
-// Policy to forward requests to backend
+// Policy to forward requests to backend - matches working manual configuration
 resource policy 'Microsoft.ApiManagement/service/apis/operations/policies@2023-05-01-preview' = {
   parent: elevenLabsOperation
   name: 'policy'
@@ -92,7 +83,8 @@ resource policy 'Microsoft.ApiManagement/service/apis/operations/policies@2023-0
 <policies>
   <inbound>
     <base />
-    <set-backend-service backend-id="aks-backend" />
+    <set-backend-service base-url="${backendServiceUrl}" />
+    <rewrite-uri template="/webhooks/elevenlabs" />
   </inbound>
   <backend>
     <base />

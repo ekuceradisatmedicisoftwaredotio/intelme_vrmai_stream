@@ -34,9 +34,11 @@ The following components are deployed automatically via CI/CD:
 - ✅ API Management service creation
 - ✅ Basic API and operation setup
 
-### 2. Manual Configuration Required
+### 2. Policy Configuration (Now Automated)
 
-⚠️ **CRITICAL**: The following step MUST be done manually in Azure Portal after CI/CD deployment:
+✅ **AUTOMATED**: The webhook policy is now configured automatically via Bicep template.
+
+**Previous Manual Step (No Longer Required)**:
 
 #### Configure APIM Operation Policy
 

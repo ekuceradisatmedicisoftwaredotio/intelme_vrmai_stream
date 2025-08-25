@@ -138,16 +138,16 @@ curl -k -I https://your-app-gateway-ip
 - **NSG Rules**: Restrict access to necessary ports
 - **Private Endpoints**: Consider for production
 
-## ⚠️ **Manual Configuration Required**
+## ✅ **Fully Automated Deployment**
 
-**CRITICAL**: After CI/CD deployment, manual configuration is required:
+**All configuration is now automated via CI/CD**:
 
 ### **API Management Policy Configuration**
-1. Navigate to Azure Portal → API Management → `streamllm-apim-7lt4g42yylppm`
-2. Configure operation policy for webhook routing
-3. **Full details**: See [Azure APIM Webhook Setup Guide](./azure-apim-webhook-setup.md)
+- ✅ **Automated**: Webhook policy configured via Bicep template
+- ✅ **No manual steps**: Policy deployed with correct backend routing
+- ✅ **CI/CD safe**: Policy won't be overwritten on subsequent deployments
 
-This step is **REQUIRED** for the webhook endpoint to function properly.
+**Reference**: See [Azure APIM Webhook Setup Guide](./azure-apim-webhook-setup.md) for technical details.
 
 ## 🚀 **Next Steps for Production**
 
