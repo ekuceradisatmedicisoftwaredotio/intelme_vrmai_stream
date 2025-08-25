@@ -8,6 +8,7 @@ import os
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
+from fastapi import Header, Request, HTTPException
 from pydantic import BaseModel
 
 from ..domain.conversation import Message, ConversationWindow
@@ -252,6 +253,59 @@ async def start_outbound_call(phone: Optional[str] = None) -> Dict[str, Any]:
     target = phone or load_settings().elevenlabs_default_number
     return {"callId": call_id, "mode": mode, "target": target}
 
+
+@app.post("/webhooks/elevenlabs")
+async def elevenlabs_webhook(request: Request, x_elevenlabs_signature: Optional[str] = Header(None)) -> Dict[str, Any]:
+    """Receive ElevenLabs transcripts/metadata and forward to ingestion.
+
+    If ELEVENLABS_WEBHOOK_SECRET is configured, verify signature using HMAC-SHA256
+    of the raw body with the shared secret and compare to the header value.
+    Expected payload shape (example):
+    {
+      "session_id": "string",
+      "timestamp": "iso8601",
+      "sender": "customer|rm|agent",
+      "text": "...",
+      "metadata": { ... }
+    }
+    """
+    body = await request.body()
+    secret = settings.elevenlabs_webhook_secret
+    if secret:
+        import hmac
+        import hashlib
+        if not x_elevenlabs_signature:
+            raise HTTPException(status_code=401, detail="Missing signature")
+        mac = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(mac, x_elevenlabs_signature):
+            raise HTTPException(status_code=401, detail="Invalid signature")
+
+    try:
+        data = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON")
+
+    # Map payload to our Message and ingest
+    try:
+        msg = Message(
+            session_id=str(data.get("session_id") or data.get("call_id") or data.get("conversation_id") or "unknown"),
+            timestamp=datetime.fromisoformat(data.get("timestamp")) if isinstance(data.get("timestamp"), str) else datetime.utcnow(),
+            sender=str(data.get("sender") or data.get("role") or "customer"),
+            text=str(data.get("text") or data.get("transcript") or data.get("message") or ""),
+            metadata=data.get("metadata"),
+        )
+        closed, window = ingestion.add_event(msg)
+        result: Optional[Dict[str, Any]] = None
+        if closed and window is not None:
+            identity = RMIdentity()
+            result = await reasoner.analyze_window(window, identity)
+            persist.save_window(window)
+            persist.save_result(window.session_id, result)
+            await _maybe_send_elevenlabs_signal(window.session_id, identity, result)
+            await bus.broadcast_json(window.session_id, {"type": "window_result", "window_end": window.window_end.isoformat(), "result": result})
+        return {"ok": True, "window_closed": bool(window), "result": result}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/health")
 async def health() -> Dict[str, str]:

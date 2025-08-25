@@ -15,9 +15,24 @@ resources:
     cpu: 500m
     memory: 512Mi
 
-env: {}
+env:
+  ELEVENLABS_ENABLED: "true"
 
-secretEnv: []
+secretEnv:
+  - name: OPENAI_API_KEY
+    key: OPENAI--API--KEY
+  - name: PINECONE_API_KEY
+    key: PINECONE--API--KEY
+  - name: AZURE_SERVICE_BUS_CONNECTION
+    key: AZURE--SERVICE--BUS--CONNECTION
+  - name: AZURE_COSMOS_CONNECTION
+    key: AZURE--COSMOS--CONNECTION
+  - name: ELEVENLABS_API_KEY
+    key: ELEVENLABS--API--KEY
+  - name: ELEVENLABS_OUTBOUND_NUMBER
+    key: ELEVENLABS--OUTBOUND--NUMBER
+  - name: ELEVENLABS_WEBHOOK_SECRET
+    key: ELEVENLABS--WEBHOOK--SECRET
 
 probes:
   enabled: true
