@@ -231,23 +231,29 @@ jobs:
             kubectl -n "$NAMESPACE" logs "$P" --tail=200 || true
           done
 
-      - name: Deploy Azure Front Door for HTTPS
+      - name: Deploy to AKS
         run: |
-          echo "🚀 Deploying Azure Front Door for HTTPS webhook support..."
+          az aks get-credentials --resource-group rmdev-rg --name rmdev --overwrite-existing
+          kubectl apply -f deploy/helm/values-dev.yaml
+          helm upgrade --install streamllm deploy/helm --namespace app-dev --create-namespace --values deploy/helm/values-dev.yaml
+          
+      - name: Deploy Application Gateway for HTTPS
+        run: |
+          echo "🚀 Deploying Azure Application Gateway for HTTPS webhook support..."
           az deployment group create \
             --resource-group rmdev-rg \
-            --template-file deploy/azure/front-door.bicep \
-            --name deploy-front-door-ci \
+            --template-file deploy/azure/simple-https.bicep \
+            --name deploy-app-gateway-ci \
             --parameters backendIpAddress="40.120.115.196"
           
           echo "🔍 Getting HTTPS endpoint..."
           HTTPS_ENDPOINT=$(az deployment group show \
             --resource-group rmdev-rg \
-            --name deploy-front-door-ci \
+            --name deploy-app-gateway-ci \
             --query properties.outputs.httpsEndpoint.value \
             --output tsv)
           
-          echo "✅ Front Door deployed successfully!"
+          echo "✅ Application Gateway deployed successfully!"
           echo "🌐 HTTPS Endpoint: $HTTPS_ENDPOINT"
           echo "🔗 Webhook URL: $HTTPS_ENDPOINT/webhooks/elevenlabs"
           echo ""
@@ -274,14 +280,14 @@ jobs:
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
           git add docs/elevenlabs-webhook-setup.md src/app/api_gateway.py
-          git commit -m "ci: Update webhook URLs to use HTTPS endpoint from Front Door" || echo "No changes to commit"
+          git commit -m "ci: Update webhook URLs to use HTTPS endpoint from Application Gateway" || echo "No changes to commit"
           git push origin main || echo "Push failed or no changes"
           
       - name: Notify deployment success
         run: |
           echo "🎉 Deployment completed successfully!"
           echo "🌐 Application deployed to AKS"
-          echo "🔒 HTTPS enabled via Azure Front Door"
+          echo "🔒 HTTPS enabled via Azure Application Gateway"
           echo "🔗 Webhook endpoint: $WEBHOOK_URL"
           echo "🔑 Webhook secret: webhook-secret-d2211b59ae580c8e865adfb026df5be5"
 
