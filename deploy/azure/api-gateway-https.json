@@ -1,0 +1,163 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.37.4.10188",
+      "templateHash": "17239965050078620946"
+    }
+  },
+  "parameters": {
+    "apimName": {
+      "type": "string",
+      "defaultValue": "streamllm-apim",
+      "metadata": {
+        "description": "Name of the API Management service"
+      }
+    },
+    "backendServiceUrl": {
+      "type": "string",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Backend service URL (AKS LoadBalancer)"
+      }
+    },
+    "publicIpName": {
+      "type": "string",
+      "defaultValue": "streamllm-apim-ip",
+      "metadata": {
+        "description": "Public IP name"
+      }
+    },
+    "vnetName": {
+      "type": "string",
+      "defaultValue": "streamllm-apim-vnet",
+      "metadata": {
+        "description": "VNet name"
+      }
+    },
+    "subnetName": {
+      "type": "string",
+      "defaultValue": "apim-subnet",
+      "metadata": {
+        "description": "Subnet name"
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Network/virtualNetworks",
+      "apiVersion": "2023-09-01",
+      "name": "[parameters('vnetName')]",
+      "location": "[resourceGroup().location]",
+      "properties": {
+        "addressSpace": {
+          "addressPrefixes": [
+            "10.0.0.0/16"
+          ]
+        },
+        "subnets": [
+          {
+            "name": "[parameters('subnetName')]",
+            "properties": {
+              "addressPrefix": "10.0.1.0/24"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "Microsoft.Network/publicIPAddresses",
+      "apiVersion": "2023-09-01",
+      "name": "[parameters('publicIpName')]",
+      "location": "[resourceGroup().location]",
+      "sku": {
+        "name": "Standard"
+      },
+      "properties": {
+        "publicIPAllocationMethod": "Static",
+        "dnsSettings": {
+          "domainNameLabel": "streamllm-webhook-https"
+        }
+      }
+    },
+    {
+      "type": "Microsoft.ApiManagement/service",
+      "apiVersion": "2023-05-01-preview",
+      "name": "[parameters('apimName')]",
+      "location": "[resourceGroup().location]",
+      "sku": {
+        "name": "Developer",
+        "capacity": 1
+      },
+      "properties": {
+        "publisherName": "StreamLLM Team",
+        "publisherEmail": "admin@streamllm.com",
+        "virtualNetworkType": "External",
+        "virtualNetworkConfiguration": {
+          "subnetResourceId": "[reference(resourceId('Microsoft.Network/virtualNetworks', parameters('vnetName')), '2023-09-01').subnets[0].id]"
+        },
+        "publicIpAddressId": "[resourceId('Microsoft.Network/publicIPAddresses', parameters('publicIpName'))]",
+        "enableClientCertificate": false,
+        "protocols": {
+          "http": {
+            "enable": true
+          },
+          "https": {
+            "enable": true
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Network/publicIPAddresses', parameters('publicIpName'))]",
+        "[resourceId('Microsoft.Network/virtualNetworks', parameters('vnetName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.ApiManagement/service/apis",
+      "apiVersion": "2023-05-01-preview",
+      "name": "[format('{0}/{1}', parameters('apimName'), 'streamllm-webhook')]",
+      "properties": {
+        "displayName": "StreamLLM Webhook API",
+        "description": "API for ElevenLabs webhook integration",
+        "path": "webhooks",
+        "protocols": [
+          "https"
+        ],
+        "serviceUrl": "[parameters('backendServiceUrl')]"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ApiManagement/service', parameters('apimName'))]"
+      ]
+    },
+    {
+      "type": "Microsoft.ApiManagement/service/apis/operations",
+      "apiVersion": "2023-05-01-preview",
+      "name": "[format('{0}/{1}/{2}', parameters('apimName'), 'streamllm-webhook', 'elevenlabs-webhook')]",
+      "properties": {
+        "displayName": "ElevenLabs Webhook",
+        "method": "POST",
+        "urlTemplate": "/elevenlabs",
+        "description": "Webhook endpoint for ElevenLabs call events"
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.ApiManagement/service/apis', parameters('apimName'), 'streamllm-webhook')]"
+      ]
+    }
+  ],
+  "outputs": {
+    "httpsEndpoint": {
+      "type": "string",
+      "value": "[format('https://{0}', reference(resourceId('Microsoft.ApiManagement/service', parameters('apimName')), '2023-05-01-preview').gatewayUrl)]"
+    },
+    "publicIpAddress": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Network/publicIPAddresses', parameters('publicIpName')), '2023-09-01').ipAddress]"
+    },
+    "apimName": {
+      "type": "string",
+      "value": "[parameters('apimName')]"
+    }
+  }
+}

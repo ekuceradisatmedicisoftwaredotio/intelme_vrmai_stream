@@ -41,9 +41,9 @@ Resource Group (rmdev-rg)
 - **LoadBalancer Wait**: Wait for external IP assignment
 
 ### **Phase 2: HTTPS Infrastructure**
-- **Application Gateway**: Deploy with dynamic backend IP
-- **Backend Pool Update**: Configure with AKS LoadBalancer IP
-- **Connectivity Test**: Verify routing works
+- **API Management**: Deploy with dynamic backend service URL
+- **API Configuration**: Automatic webhook endpoint setup
+- **HTTPS Ready**: Built-in SSL termination
 
 ### **Phase 3: Integration & Documentation**
 - **Webhook URLs**: Update with HTTPS endpoints
@@ -51,11 +51,12 @@ Resource Group (rmdev-rg)
 
 ## 🔧 **Key Infrastructure Components**
 
-### **Azure Application Gateway**
-- **Purpose**: HTTPS termination and load balancing
-- **Backend**: AKS LoadBalancer IP (dynamic)
-- **SSL**: Self-signed certificate for testing
-- **Ports**: HTTP (80) → HTTPS (443) redirect
+### **Azure API Management (APIM)**
+- **Purpose**: HTTPS termination and API management for webhooks
+- **Backend**: AKS LoadBalancer URL (dynamic)
+- **SSL**: Built-in HTTPS with automatic certificate management
+- **API**: Dedicated webhook endpoint for ElevenLabs integration
+- **Benefits**: No complex routing rules, built-in HTTPS, simpler deployment
 
 ### **AKS LoadBalancer**
 - **Type**: Azure Load Balancer (Standard)
@@ -65,8 +66,8 @@ Resource Group (rmdev-rg)
 
 ### **Virtual Network**
 - **Address Space**: 10.0.0.0/16
-- **Subnet**: 10.0.1.0/24 (gateway-subnet)
-- **Purpose**: Isolate Application Gateway
+- **Subnet**: 10.0.1.0/24 (apim-subnet)
+- **Purpose**: Isolate API Management service
 
 ## 🚨 **Critical Dependencies**
 

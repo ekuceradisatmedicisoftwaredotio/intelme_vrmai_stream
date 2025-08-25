@@ -264,55 +264,41 @@ jobs:
             exit 1
           fi
           
-      - name: Deploy Application Gateway for HTTPS
+      - name: Deploy API Management for HTTPS
         run: |
-          echo "🚀 Deploying Azure Application Gateway for HTTPS webhook support..."
-          echo "📍 Backend IP: $BACKEND_IP"
+          echo "🚀 Deploying Azure API Management for HTTPS webhook support..."
+          echo "📍 Backend Service: http://$BACKEND_IP"
+          
+          # Create backend service URL
+          BACKEND_SERVICE_URL="http://$BACKEND_IP"
           
           az deployment group create \
             --resource-group rmdev-rg \
-            --template-file deploy/azure/simple-https.bicep \
-            --name deploy-app-gateway-ci \
-            --parameters backendIpAddress="$BACKEND_IP"
+            --template-file deploy/azure/api-gateway-https.bicep \
+            --name deploy-apim-https-ci \
+            --parameters backendServiceUrl="$BACKEND_SERVICE_URL"
           
-          echo "🔍 Getting Application Gateway details..."
-          APP_GATEWAY_NAME=$(az deployment group show \
+          echo "🔍 Getting API Management details..."
+          APIM_NAME=$(az deployment group show \
             --resource-group rmdev-rg \
-            --name deploy-app-gateway-ci \
-            --query properties.outputs.appGatewayName.value \
+            --name deploy-apim-https-ci \
+            --query properties.outputs.apimName.value \
             --output tsv)
           
-          echo "🎯 Application Gateway: $APP_GATEWAY_NAME"
+          echo "🎯 API Management Service: $APIM_NAME"
           
-          echo "🔧 Configuring Application Gateway routing rules..."
+          echo "⏳ Waiting for API Management to be ready..."
+          sleep 60
           
-          # Add HTTP listener
-          az network application-gateway http-listener create \
-            --resource-group rmdev-rg \
-            --gateway-name "$APP_GATEWAY_NAME" \
-            --name httpListener \
-            --frontend-port httpPort \
-            --frontend-ip frontendIPConfig
-            
-          # Add routing rule
-          az network application-gateway rule create \
-            --resource-group rmdev-rg \
-            --gateway-name "$APP_GATEWAY_NAME" \
-            --name httpRule \
-            --http-listener httpListener \
-            --backend-pool backendPool \
-            --backend-http-settings httpSettings \
-            --priority 100
-            
           echo "🔍 Getting HTTPS endpoint..."
           HTTPS_ENDPOINT=$(az deployment group show \
             --resource-group rmdev-rg \
-            --name deploy-app-gateway-ci \
-            --query properties.outputs.httpEndpoint.value \
+            --name deploy-apim-https-ci \
+            --query properties.outputs.httpsEndpoint.value \
             --output tsv)
           
-          echo "✅ Application Gateway deployed and configured successfully!"
-          echo "🌐 HTTP Endpoint: $HTTPS_ENDPOINT"
+          echo "✅ API Management deployed successfully!"
+          echo "🌐 HTTPS Endpoint: $HTTPS_ENDPOINT"
           echo "🔗 Webhook URL: $HTTPS_ENDPOINT/webhooks/elevenlabs"
           echo ""
           echo "📝 ElevenLabs webhook configuration:"
@@ -322,53 +308,6 @@ jobs:
           # Set output for other jobs
           echo "HTTPS_ENDPOINT=$HTTPS_ENDPOINT" >> $GITHUB_ENV
           echo "WEBHOOK_URL=$HTTPS_ENDPOINT/webhooks/elevenlabs" >> $GITHUB_ENV
-          
-      - name: Update Application Gateway Backend Pool
-        run: |
-          echo "🔧 Updating Application Gateway backend pool with AKS LoadBalancer IP..."
-          echo "📍 Backend IP: $BACKEND_IP"
-          
-          # Get the Application Gateway name from the deployment
-          APP_GATEWAY_NAME=$(az deployment group show \
-            --resource-group rmdev-rg \
-            --name deploy-app-gateway-ci \
-            --query properties.outputs.appGatewayName.value \
-            --output tsv)
-          
-          echo "🎯 Application Gateway: $APP_GATEWAY_NAME"
-          
-          # Update the backend pool with the AKS LoadBalancer IP
-          az network application-gateway address-pool update \
-            --resource-group rmdev-rg \
-            --gateway-name "$APP_GATEWAY_NAME" \
-            --name backendPool \
-            --servers "$BACKEND_IP"
-          
-          echo "✅ Backend pool updated successfully!"
-          
-      - name: Test Application Gateway Connectivity
-        run: |
-          echo "🧪 Testing Application Gateway connectivity..."
-          echo "📍 Testing endpoint: $HTTPS_ENDPOINT"
-          
-          # Wait for Application Gateway to be ready
-          echo "⏳ Waiting for Application Gateway to be ready..."
-          sleep 30
-          
-          # Test HTTP endpoint (should redirect to HTTPS)
-          HTTP_ENDPOINT="http://$(echo $HTTPS_ENDPOINT | sed 's/https:\/\///')"
-          echo "🔍 Testing HTTP endpoint: $HTTP_ENDPOINT"
-          
-          # Test with curl (allow failures for now)
-          if command -v curl >/dev/null 2>&1; then
-            echo "📡 Testing connectivity..."
-            curl -k -I "$HTTPS_ENDPOINT" --connect-timeout 10 --max-time 30 || echo "⚠️ HTTPS test failed (expected during setup)"
-            curl -I "$HTTP_ENDPOINT" --connect-timeout 10 --max-time 30 || echo "⚠️ HTTP test failed (expected during setup)"
-          else
-            echo "⚠️ curl not available, skipping connectivity test"
-          fi
-          
-          echo "✅ Application Gateway connectivity test completed"
           
       - name: Update webhook documentation
         run: |
