@@ -271,19 +271,19 @@ jobs:
           # Remove old Application Gateway if it exists
           if az network application-gateway show --resource-group rmdev-rg --name streamllm-https-gateway >/dev/null 2>&1; then
             echo "🗑️ Removing old Application Gateway..."
-            az network application-gateway delete --resource-group rmdev-rg --name streamllm-https-gateway --yes
+            az network application-gateway delete --resource-group rmdev-rg --name streamllm-https-gateway
           fi
           
           # Remove old Public IP if it exists
           if az network public-ip show --resource-group rmdev-rg --name streamllm-https-ip >/dev/null 2>&1; then
             echo "🗑️ Removing old Public IP..."
-            az network public-ip delete --resource-group rmdev-rg --name streamllm-https-ip --yes
+            az network public-ip delete --resource-group rmdev-rg --name streamllm-https-ip
           fi
           
           # Remove old VNet if it exists
           if az network vnet show --resource-group rmdev-rg --name streamllm-https-vnet >/dev/null 2>&1; then
             echo "🗑️ Removing old VNet..."
-            az network vnet delete --resource-group rmdev-rg --name streamllm-https-vnet --yes
+            az network vnet delete --resource-group rmdev-rg --name streamllm-https-vnet
           fi
           
           echo "✅ Cleanup completed"
