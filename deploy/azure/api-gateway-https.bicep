@@ -104,7 +104,6 @@ resource apim 'Microsoft.ApiManagement/service@2023-05-01-preview' = {
       subnetResourceId: vnet.properties.subnets[0].id
     }
     publicIpAddressId: publicIp.id
-    enableClientCertificate: false
   }
 }
 
