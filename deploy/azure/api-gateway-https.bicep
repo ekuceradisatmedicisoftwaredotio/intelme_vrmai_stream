@@ -28,6 +28,45 @@ resource vnet 'Microsoft.Network/virtualNetworks@2023-09-01' = {
         name: subnetName
         properties: {
           addressPrefix: '10.0.1.0/24'
+          networkSecurityGroup: {
+            id: nsg.id
+          }
+        }
+      }
+    ]
+  }
+}
+
+// Network Security Group (required for API Management)
+resource nsg 'Microsoft.Network/networkSecurityGroups@2023-09-01' = {
+  name: '${vnetName}-nsg'
+  location: resourceGroup().location
+  properties: {
+    securityRules: [
+      {
+        name: 'AllowHTTPS'
+        properties: {
+          priority: 100
+          protocol: 'Tcp'
+          access: 'Allow'
+          direction: 'Inbound'
+          sourceAddressPrefix: '*'
+          sourcePortRange: '*'
+          destinationAddressPrefix: '*'
+          destinationPortRange: '443'
+        }
+      }
+      {
+        name: 'AllowHTTP'
+        properties: {
+          priority: 110
+          protocol: 'Tcp'
+          access: 'Allow'
+          direction: 'Inbound'
+          sourceAddressPrefix: '*'
+          sourcePortRange: '*'
+          destinationAddressPrefix: '*'
+          destinationPortRange: '80'
         }
       }
     ]
@@ -66,14 +105,6 @@ resource apim 'Microsoft.ApiManagement/service@2023-05-01-preview' = {
     }
     publicIpAddressId: publicIp.id
     enableClientCertificate: false
-    protocols: {
-      http: {
-        enable: true
-      }
-      https: {
-        enable: true
-      }
-    }
   }
 }
 
