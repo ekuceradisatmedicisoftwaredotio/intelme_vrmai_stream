@@ -74,29 +74,12 @@ resource elevenLabsOperation 'Microsoft.ApiManagement/service/apis/operations@20
 
 // Backend configuration removed - using direct base-url in policy instead
 
-// Policy to forward requests to backend - matches working manual configuration
+// Policy to forward requests to backend - uses rewrite-uri to match working manual config
 resource policy 'Microsoft.ApiManagement/service/apis/operations/policies@2023-05-01-preview' = {
   parent: elevenLabsOperation
   name: 'policy'
   properties: {
-    value: '''
-<policies>
-  <inbound>
-    <base />
-    <set-backend-service base-url="${backendServiceUrl}" />
-    <rewrite-uri template="/webhooks/elevenlabs" />
-  </inbound>
-  <backend>
-    <base />
-  </backend>
-  <outbound>
-    <base />
-  </outbound>
-  <on-error>
-    <base />
-  </on-error>
-</policies>
-'''
+    value: '<policies><inbound><base /><rewrite-uri template="/webhooks/elevenlabs" /></inbound><backend><base /></backend><outbound><base /></outbound><on-error><base /></on-error></policies>'
   }
 }
 
