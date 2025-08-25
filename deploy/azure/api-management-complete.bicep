@@ -57,6 +57,7 @@ resource webhookApi 'Microsoft.ApiManagement/service/apis@2023-05-01-preview' = 
     protocols: ['https', 'http']
     path: 'webhooks'
     serviceUrl: backendServiceUrl
+    subscriptionRequired: false
   }
 }
 
