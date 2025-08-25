@@ -14,7 +14,7 @@ resource frontDoor 'Microsoft.Network/frontDoors@2021-06-01' = {
         name: 'webhookRoutingRule'
         properties: {
           frontendEndpoints: [
-            'webhookFrontend'
+            resourceId('Microsoft.Network/frontDoors/frontendEndpoints', frontDoorName, 'webhookFrontend')
           ]
           acceptedProtocols: [
             'Http'
@@ -24,7 +24,7 @@ resource frontDoor 'Microsoft.Network/frontDoors@2021-06-01' = {
             '/webhooks/*'
           ]
           routeConfiguration: {
-            '@odata.type': '#Microsoft.Azure.FrontDoor.Models.FrontDoorForwardingConfiguration'
+            '@odata.type': '#Microsoft.Azure.FrontDoor.Models.FrontdoorForwardingConfiguration'
             backendPool: {
               id: resourceId('Microsoft.Network/frontDoors/backendPools', frontDoorName, 'webhookBackendPool')
             }
@@ -35,7 +35,7 @@ resource frontDoor 'Microsoft.Network/frontDoors@2021-06-01' = {
         name: 'defaultRoutingRule'
         properties: {
           frontendEndpoints: [
-            'defaultFrontend'
+            resourceId('Microsoft.Network/frontDoors/frontendEndpoints', frontDoorName, 'defaultFrontend')
           ]
           acceptedProtocols: [
             'Http'
@@ -45,7 +45,7 @@ resource frontDoor 'Microsoft.Network/frontDoors@2021-06-01' = {
             '/*'
           ]
           routeConfiguration: {
-            '@odata.type': '#Microsoft.Azure.FrontDoor.Models.FrontDoorForwardingConfiguration'
+            '@odata.type': '#Microsoft.Azure.FrontDoor.Models.FrontdoorForwardingConfiguration'
             backendPool: {
               id: resourceId('Microsoft.Network/frontDoors/backendPools', frontDoorName, 'defaultBackendPool')
             }
