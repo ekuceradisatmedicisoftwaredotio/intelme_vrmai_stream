@@ -1,8 +1,8 @@
 @description('Name of the Application Gateway')
 param appGatewayName string = 'streamllm-https-gateway'
 
-@description('Backend IP address')
-param backendIpAddress string = '40.120.115.196'
+@description('Backend IP address (will be AKS LoadBalancer IP)')
+param backendIpAddress string = ''
 
 @description('Public IP name')
 param publicIpName string = 'streamllm-https-ip'
@@ -97,7 +97,7 @@ resource appGateway 'Microsoft.Network/applicationGateways@2023-09-01' = {
       {
         name: 'backendPool'
         properties: {
-          backendAddresses: [
+          backendAddresses: empty(backendIpAddress) ? [] : [
             {
               ipAddress: backendIpAddress
             }
@@ -121,10 +121,10 @@ resource appGateway 'Microsoft.Network/applicationGateways@2023-09-01' = {
         name: 'httpListener'
         properties: {
           frontendIPConfiguration: {
-            id: appGateway.properties.frontendIPConfigurations[0].id
+            id: resourceId('Microsoft.Network/applicationGateways/frontendIPConfigurations', appGateway.name, 'frontendIPConfig')
           }
           frontendPort: {
-            id: appGateway.properties.frontendPorts[0].id
+            id: resourceId('Microsoft.Network/applicationGateways/frontendPorts', appGateway.name, 'httpPort')
           }
           protocol: 'Http'
         }
@@ -133,14 +133,14 @@ resource appGateway 'Microsoft.Network/applicationGateways@2023-09-01' = {
         name: 'httpsListener'
         properties: {
           frontendIPConfiguration: {
-            id: appGateway.properties.frontendIPConfigurations[0].id
+            id: resourceId('Microsoft.Network/applicationGateways/frontendIPConfigurations', appGateway.name, 'frontendIPConfig')
           }
           frontendPort: {
-            id: appGateway.properties.frontendPorts[1].id
+            id: resourceId('Microsoft.Network/applicationGateways/frontendPorts', appGateway.name, 'httpsPort')
           }
           protocol: 'Https'
           sslCertificate: {
-            id: resourceId('Microsoft.Network/applicationGateways/sslCertificates', appGatewayName, 'ssl-cert')
+            id: resourceId('Microsoft.Network/applicationGateways/sslCertificates', appGateway.name, 'ssl-cert')
           }
         }
       }
@@ -151,13 +151,13 @@ resource appGateway 'Microsoft.Network/applicationGateways@2023-09-01' = {
         properties: {
           ruleType: 'Basic'
           httpListener: {
-            id: appGateway.properties.httpListeners[0].id
+            id: resourceId('Microsoft.Network/applicationGateways/httpListeners', appGateway.name, 'httpListener')
           }
           backendAddressPool: {
-            id: appGateway.properties.backendAddressPools[0].id
+            id: resourceId('Microsoft.Network/applicationGateways/backendAddressPools', appGateway.name, 'backendPool')
           }
           backendHttpSettings: {
-            id: appGateway.properties.backendHttpSettingsCollection[0].id
+            id: resourceId('Microsoft.Network/applicationGateways/backendHttpSettingsCollection', appGateway.name, 'httpSettings')
           }
           priority: 100
         }
@@ -167,13 +167,13 @@ resource appGateway 'Microsoft.Network/applicationGateways@2023-09-01' = {
         properties: {
           ruleType: 'Basic'
           httpListener: {
-            id: appGateway.properties.httpListeners[1].id
+            id: resourceId('Microsoft.Network/applicationGateways/httpListeners', appGateway.name, 'httpsListener')
           }
           backendAddressPool: {
-            id: appGateway.properties.backendAddressPools[0].id
+            id: resourceId('Microsoft.Network/applicationGateways/backendAddressPools', appGateway.name, 'backendPool')
           }
           backendHttpSettings: {
-            id: appGateway.properties.backendHttpSettingsCollection[0].id
+            id: resourceId('Microsoft.Network/applicationGateways/backendHttpSettingsCollection', appGateway.name, 'httpSettings')
           }
           priority: 200
         }
@@ -195,3 +195,4 @@ resource sslCertificate 'Microsoft.Network/applicationGateways/sslCertificates@2
 // Output the HTTPS endpoint
 output httpsEndpoint string = 'https://${publicIp.properties.dnsSettings.fqdn}'
 output publicIpAddress string = publicIp.properties.ipAddress
+output appGatewayName string = appGateway.name

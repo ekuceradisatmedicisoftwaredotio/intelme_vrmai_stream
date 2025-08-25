@@ -236,14 +236,44 @@ jobs:
           az aks get-credentials --resource-group rmdev-rg --name rmdev-aks --overwrite-existing
           helm upgrade --install streamllm deploy/helm --namespace app-dev --create-namespace --values deploy/helm/values-dev.yaml
           
+      - name: Wait for AKS LoadBalancer IP
+        run: |
+          echo "⏳ Waiting for AKS LoadBalancer to get external IP..."
+          for i in {1..60}; do
+            EXTERNAL_IP=$(kubectl -n app-dev get svc streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)
+            HOSTNAME=$(kubectl -n app-dev get svc streamllm -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)
+            if [ -n "$EXTERNAL_IP" ] || [ -n "$HOSTNAME" ]; then
+              if [ -n "$EXTERNAL_IP" ]; then
+                BACKEND_IP="$EXTERNAL_IP"
+                echo "✅ Got LoadBalancer IP: $BACKEND_IP"
+              else
+                # Resolve hostname to IP
+                BACKEND_IP=$(nslookup "$HOSTNAME" | grep -A1 "Name:" | grep "Address:" | awk '{print $2}' | tail -1)
+                echo "✅ Resolved hostname to IP: $BACKEND_IP"
+              fi
+              echo "BACKEND_IP=$BACKEND_IP" >> $GITHUB_ENV
+              break
+            fi
+            echo "⏳ Waiting... attempt $i/60"
+            sleep 10
+          done
+          
+          if [ -z "$BACKEND_IP" ]; then
+            echo "❌ Failed to get LoadBalancer IP after 10 minutes"
+            kubectl -n app-dev get svc streamllm -o wide
+            exit 1
+          fi
+          
       - name: Deploy Application Gateway for HTTPS
         run: |
           echo "🚀 Deploying Azure Application Gateway for HTTPS webhook support..."
+          echo "📍 Backend IP: $BACKEND_IP"
+          
           az deployment group create \
             --resource-group rmdev-rg \
             --template-file deploy/azure/simple-https.bicep \
             --name deploy-app-gateway-ci \
-            --parameters backendIpAddress="40.120.115.196"
+            --parameters backendIpAddress="$BACKEND_IP"
           
           echo "🔍 Getting HTTPS endpoint..."
           HTTPS_ENDPOINT=$(az deployment group show \
@@ -263,6 +293,53 @@ jobs:
           # Set output for other jobs
           echo "HTTPS_ENDPOINT=$HTTPS_ENDPOINT" >> $GITHUB_ENV
           echo "WEBHOOK_URL=$HTTPS_ENDPOINT/webhooks/elevenlabs" >> $GITHUB_ENV
+          
+      - name: Update Application Gateway Backend Pool
+        run: |
+          echo "🔧 Updating Application Gateway backend pool with AKS LoadBalancer IP..."
+          echo "📍 Backend IP: $BACKEND_IP"
+          
+          # Get the Application Gateway name from the deployment
+          APP_GATEWAY_NAME=$(az deployment group show \
+            --resource-group rmdev-rg \
+            --name deploy-app-gateway-ci \
+            --query properties.outputs.appGatewayName.value \
+            --output tsv)
+          
+          echo "🎯 Application Gateway: $APP_GATEWAY_NAME"
+          
+          # Update the backend pool with the AKS LoadBalancer IP
+          az network application-gateway address-pool update \
+            --resource-group rmdev-rg \
+            --gateway-name "$APP_GATEWAY_NAME" \
+            --name backendPool \
+            --servers "$BACKEND_IP"
+          
+          echo "✅ Backend pool updated successfully!"
+          
+      - name: Test Application Gateway Connectivity
+        run: |
+          echo "🧪 Testing Application Gateway connectivity..."
+          echo "📍 Testing endpoint: $HTTPS_ENDPOINT"
+          
+          # Wait for Application Gateway to be ready
+          echo "⏳ Waiting for Application Gateway to be ready..."
+          sleep 30
+          
+          # Test HTTP endpoint (should redirect to HTTPS)
+          HTTP_ENDPOINT="http://$(echo $HTTPS_ENDPOINT | sed 's/https:\/\///')"
+          echo "🔍 Testing HTTP endpoint: $HTTP_ENDPOINT"
+          
+          # Test with curl (allow failures for now)
+          if command -v curl >/dev/null 2>&1; then
+            echo "📡 Testing connectivity..."
+            curl -k -I "$HTTPS_ENDPOINT" --connect-timeout 10 --max-time 30 || echo "⚠️ HTTPS test failed (expected during setup)"
+            curl -I "$HTTP_ENDPOINT" --connect-timeout 10 --max-time 30 || echo "⚠️ HTTP test failed (expected during setup)"
+          else
+            echo "⚠️ curl not available, skipping connectivity test"
+          fi
+          
+          echo "✅ Application Gateway connectivity test completed"
           
       - name: Update webhook documentation
         run: |
