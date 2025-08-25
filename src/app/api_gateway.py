@@ -498,17 +498,92 @@ async def start_outbound_call(phone: Optional[str] = None) -> Dict[str, Any]:
 @app.post("/webhooks/elevenlabs")
 async def elevenlabs_webhook(request: Request, x_elevenlabs_signature: Optional[str] = Header(None)) -> Dict[str, Any]:
     """Receive ElevenLabs transcripts/metadata and forward to ingestion.
-
-    If ELEVENLABS_WEBHOOK_SECRET is configured, verify signature using HMAC-SHA256
-    of the raw body with the shared secret and compare to the header value.
-    Expected payload shape (example):
+    
+    ELEVENLABS WEBHOOK CONFIGURATION INSTRUCTIONS:
+    =============================================
+    
+    In your ElevenLabs console, configure this webhook with the following properties:
+    
+    WEBHOOK URL: http://40.120.115.196/webhooks/elevenlabs
+    WEBHOOK SECRET: webhook-secret-d2211b59ae580c8e865adfb026df5be5
+    
+    REQUIRED PROPERTIES:
+    ===================
+    
+    1. session_id (string, required):
+       - Description: Unique identifier for the conversation/call session
+       - Instructions: Use the conversation_id from your outbound call response
+       - Example: "conv_3801k3g1zxc3e1s9qbyzty3qecgx"
+       - Format: Should match the call ID returned when initiating the call
+    
+    2. timestamp (string, required):
+       - Description: ISO 8601 timestamp when the transcript was generated
+       - Instructions: Use current UTC time in ISO 8601 format
+       - Example: "2025-08-25T07:50:00Z"
+       - Format: YYYY-MM-DDTHH:MM:SSZ (UTC timezone)
+    
+    3. sender (string, required):
+       - Description: Who is speaking in the transcript
+       - Instructions: Use "customer" for the person being called, "agent" for your AI agent
+       - Values: "customer" | "agent" | "system"
+       - Example: "customer" (when the person speaks), "agent" (when AI responds)
+    
+    4. text (string, required):
+       - Description: The actual transcript text of what was said
+       - Instructions: Send the complete transcript of the spoken words
+       - Example: "Hello, this is John calling from ABC Company"
+       - Format: Plain text, no HTML or special formatting
+    
+    OPTIONAL PROPERTIES:
+    ===================
+    
+    5. metadata (object, optional):
+       - Description: Additional information about the transcript
+       - Instructions: Include any relevant context about the conversation
+       - Structure: JSON object with key-value pairs
+       - Examples:
+         {
+           "confidence": 0.95,
+           "language": "en",
+           "call_id": "CA47897243a621fa32eb324bf8d75f7eaa",
+           "duration_seconds": 15,
+           "emotion": "neutral",
+           "interruption": false
+         }
+    
+    WEBHOOK SIGNATURE:
+    ==================
+    - Header Name: x-elevenlabs-signature
+    - Algorithm: HMAC-SHA256
+    - Secret: webhook-secret-d2211b59ae580c8e865adfb026df5be5
+    - Instructions: Sign the raw request body using HMAC-SHA256 with the secret
+    
+    SAMPLE PAYLOAD:
+    ===============
     {
-      "session_id": "string",
-      "timestamp": "iso8601",
-      "sender": "customer|rm|agent",
-      "text": "...",
-      "metadata": { ... }
+      "session_id": "conv_3801k3g1zxc3e1s9qbyzty3qecgx",
+      "timestamp": "2025-08-25T07:50:00Z",
+      "sender": "customer",
+      "text": "Hello, this is John. I received your call about the project.",
+      "metadata": {
+        "confidence": 0.98,
+        "language": "en",
+        "call_id": "CA47897243a621fa32eb324bf8d75f7eaa",
+        "duration_seconds": 8
+      }
     }
+    
+    FREQUENCY:
+    ==========
+    - Send webhook for each transcript segment
+    - Real-time updates as conversation progresses
+    - Include both customer and agent speech
+    
+    ERROR HANDLING:
+    ===============
+    - If webhook fails, ElevenLabs will retry
+    - Check response status: 200 = success, 4xx/5xx = failure
+    - Log any error responses for debugging
     """
     body = await request.body()
     secret = settings.elevenlabs_webhook_secret
