@@ -578,7 +578,7 @@ async def health() -> Dict[str, str]:
 @app.on_event("startup")
 async def startup_consumer() -> None:
     # Optionally start a background consumer for Service Bus subscription
-    if settings.azure_service_bus_conn and settings.azure_service_bus_topic and settings.azure_service_bus_sub:
+    if settings.azure_service_bus_connection and settings.azure_service_bus_topic and settings.azure_service_bus_subscription:
         async def handler_loop():
             async def _handler(data: dict) -> None:
                 try:

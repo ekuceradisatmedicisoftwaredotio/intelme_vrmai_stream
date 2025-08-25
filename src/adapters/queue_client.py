@@ -19,9 +19,9 @@ class QueueClient:
     def __init__(self) -> None:
         self.settings = load_settings()
         self._client = None
-        if ServiceBusClient and self.settings.azure_service_bus_conn:
+        if ServiceBusClient and self.settings.azure_service_bus_connection:
             self._client = ServiceBusClient.from_connection_string(
-                conn_str=self.settings.azure_service_bus_conn
+                conn_str=self.settings.azure_service_bus_connection
             )
 
     async def publish(self, topic: Optional[str], body: dict) -> None:
@@ -46,7 +46,7 @@ class QueueClient:
             # No-op for local dev
             return
         topic_name = topic or self.settings.azure_service_bus_topic
-        sub_name = subscription or self.settings.azure_service_bus_sub
+        sub_name = subscription or self.settings.azure_service_bus_subscription
         async with self._client:
             receiver = self._client.get_subscription_receiver(topic_name=topic_name, subscription_name=sub_name)  # type: ignore
             async with receiver:
