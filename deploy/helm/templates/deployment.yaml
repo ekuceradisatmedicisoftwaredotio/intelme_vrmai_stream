@@ -112,6 +112,12 @@ spec:
                   name: streamllm-secrets
                   key: {{ (index .Values.secretEnv 6).key }}
                   optional: true
+            - name: ELEVENLABS_AGENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: streamllm-secrets
+                  key: {{ (index .Values.secretEnv 7).key }}
+                  optional: true
           resources:
 {{ toYaml .Values.resources | indent 12 }}
       volumes:

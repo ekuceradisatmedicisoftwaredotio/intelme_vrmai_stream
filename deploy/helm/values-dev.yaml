@@ -18,7 +18,7 @@ env:
   AZURE_SERVICE_BUS_TOPIC: rm-events
   AZURE_SERVICE_BUS_SUB: reasoner-workers
   REDIS_URL: ""
-  ELEVENLABS_ENABLED: "false"
+  ELEVENLABS_ENABLED: "true"
 
 # These should be mapped from secrets in AKS (e.g., pulled from Key Vault)
 secretEnv:
@@ -36,6 +36,8 @@ secretEnv:
     key: ELEVENLABS--OUTBOUND--NUMBER
   - name: ELEVENLABS_WEBHOOK_SECRET
     key: ELEVENLABS--WEBHOOK--SECRET
+  - name: ELEVENLABS_AGENT_ID
+    key: ELEVENLABS--AGENT--ID
 
 probes:
   enabled: true
