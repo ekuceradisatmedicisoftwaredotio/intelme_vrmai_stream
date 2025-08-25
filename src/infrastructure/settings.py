@@ -11,6 +11,7 @@ class Settings:
     # OpenAI
     openai_api_key: Optional[str] = None
     openai_organization: Optional[str] = None
+    openai_model: str = "gpt-4o"
     openai_embedding_model: str = "text-embedding-3-large"
     
     # Azure
@@ -44,6 +45,7 @@ def load_settings() -> Settings:
     return Settings(
         openai_api_key=os.getenv("OPENAI_API_KEY"),
         openai_organization=os.getenv("OPENAI_ORGANIZATION"),
+        openai_model=os.getenv("OPENAI_MODEL", "gpt-4o"),
         openai_embedding_model=os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-large"),
         azure_service_bus_connection=os.getenv("AZURE_SERVICE_BUS_CONNECTION"),
         azure_service_bus_topic=os.getenv("AZURE_SERVICE_BUS_TOPIC", "rm-events"),
