@@ -300,7 +300,8 @@ jobs:
             --resource-group rmdev-rg \
             --template-file deploy/azure/api-gateway-https.bicep \
             --name deploy-apim-https-ci \
-            --parameters backendServiceUrl="$BACKEND_SERVICE_URL"
+            --parameters backendServiceUrl="$BACKEND_SERVICE_URL" \
+            --timeout 30m
           
           echo "🔍 Getting API Management details..."
           APIM_NAME=$(az deployment group show \
@@ -312,7 +313,25 @@ jobs:
           echo "🎯 API Management Service: $APIM_NAME"
           
           echo "⏳ Waiting for API Management to be ready..."
-          sleep 60
+          # Wait for API Management to be fully deployed (can take 15-30 minutes)
+          for i in {1..60}; do
+            echo "⏳ Checking deployment status... attempt $i/60"
+            APIM_STATUS=$(az apim show --name "$APIM_NAME" --resource-group rmdev-rg --query provisioningState --output tsv 2>/dev/null || echo "Unknown")
+            echo "📊 Current status: $APIM_STATUS"
+            
+            if [ "$APIM_STATUS" = "Succeeded" ]; then
+              echo "✅ API Management is ready!"
+              break
+            elif [ "$i" -eq 60 ]; then
+              echo "❌ Timed out waiting for API Management deployment after 30 minutes"
+              echo "🔍 Checking deployment details..."
+              az deployment group show --resource-group rmdev-rg --name deploy-apim-https-ci --query properties.provisioningState --output tsv || true
+              exit 1
+            fi
+            
+            echo "⏳ Waiting 30 seconds before next check..."
+            sleep 30
+          done
           
           echo "🔍 Getting HTTPS endpoint..."
           HTTPS_ENDPOINT=$(az deployment group show \
