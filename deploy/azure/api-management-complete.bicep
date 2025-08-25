@@ -31,7 +31,7 @@ param backendServiceUrl string
 @description('Location for all resources.')
 param location string = resourceGroup().location
 
-// API Management Service - Simplified approach per Microsoft guidelines
+// API Management Service - Developer SKU does NOT support VNet
 resource apiManagement 'Microsoft.ApiManagement/service@2023-05-01-preview' = {
   name: apimServiceName
   location: location
@@ -42,7 +42,7 @@ resource apiManagement 'Microsoft.ApiManagement/service@2023-05-01-preview' = {
   properties: {
     publisherEmail: publisherEmail
     publisherName: publisherName
-    // Use None for simplicity - External VNet integration adds complexity
+    // Developer SKU only supports None - VNet is NOT supported
     virtualNetworkType: 'None'
   }
 }

@@ -288,42 +288,20 @@ jobs:
           
           echo "✅ Cleanup completed"
           
-      - name: Deploy API Management for HTTPS
+      - name: Deploy API Management (No VNet - Developer SKU)
         run: |
-          echo "🚀 Deploying Azure API Management following Microsoft best practices..."
+          echo "🚀 Deploying Azure API Management without VNet (Developer SKU limitation)"
           echo "📍 Backend Service: http://$BACKEND_IP"
           
-          # Check and handle existing deployments per Microsoft guidelines
-          DEPLOYMENT_NAME="apim-webhook-deployment-$(date +%s)"
+          DEPLOYMENT_NAME="apim-no-vnet-$(date +%s)"
           BACKEND_SERVICE_URL="http://$BACKEND_IP"
           
-          echo "🧹 Canceling any running deployments to avoid conflicts..."
-          # Cancel any running deployments of the same name
-          if az deployment group show --resource-group rmdev-rg --name deploy-apim-https-ci >/dev/null 2>&1; then
-            EXISTING_STATUS=$(az deployment group show --resource-group rmdev-rg --name deploy-apim-https-ci --query properties.provisioningState --output tsv)
-            echo "📊 Found existing deployment with status: $EXISTING_STATUS"
-            
-            if [ "$EXISTING_STATUS" = "Running" ]; then
-              echo "🛑 Canceling running deployment to start fresh..."
-              az deployment group cancel --resource-group rmdev-rg --name deploy-apim-https-ci || echo "Cancel failed or deployment already completed"
-              sleep 10
-            fi
-          fi
-          
-          echo "🚀 Starting new APIM deployment with unique name: $DEPLOYMENT_NAME"
+          echo "🚀 Starting APIM deployment (Developer SKU - No VNet)..."
           az deployment group create \
             --resource-group rmdev-rg \
             --template-file deploy/azure/api-management-complete.bicep \
             --name "$DEPLOYMENT_NAME" \
-            --parameters backendServiceUrl="$BACKEND_SERVICE_URL" \
-            --no-wait
-          
-          echo "⏳ Monitoring deployment progress..."
-          az deployment group wait \
-            --resource-group rmdev-rg \
-            --name "$DEPLOYMENT_NAME" \
-            --created \
-            --timeout 1800
+            --parameters backendServiceUrl="$BACKEND_SERVICE_URL"
           
           echo "🔍 Getting deployment outputs..."
           WEBHOOK_URL=$(az deployment group show \
@@ -341,8 +319,9 @@ jobs:
           echo "✅ API Management deployed successfully!"
           echo "🎯 Service Name: $APIM_NAME"
           echo "🔗 Webhook URL: $WEBHOOK_URL"
+          echo "🔒 HTTPS is enabled by default in APIM!"
           echo ""
-          echo "📝 Configuration complete - use this webhook URL with ElevenLabs"
+          echo "📝 Ready for ElevenLabs webhook integration!"
           
           # Set outputs
           echo "WEBHOOK_URL=$WEBHOOK_URL" >> $GITHUB_ENV
@@ -373,10 +352,11 @@ jobs:
         run: |
           echo "🎉 Deployment completed successfully!"
           echo "🌐 Application deployed to AKS"
-          echo "🔒 HTTPS enabled via Azure API Management"
+          echo "🔒 HTTPS enabled via Azure API Management (Developer SKU - No VNet)"
           echo "🔗 Webhook endpoint: $WEBHOOK_URL"
           echo "🎯 API Management service: $APIM_NAME"
           echo ""
           echo "✅ Ready for ElevenLabs webhook integration!"
+          echo "📋 Note: Developer SKU does not support VNet integration"
 
 
