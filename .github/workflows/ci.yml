@@ -297,15 +297,16 @@ jobs:
           DEPLOYMENT_NAME="apim-webhook-deployment-$(date +%s)"
           BACKEND_SERVICE_URL="http://$BACKEND_IP"
           
-          echo "🔍 Checking for existing deployments..."
+          echo "🧹 Canceling any running deployments to avoid conflicts..."
+          # Cancel any running deployments of the same name
           if az deployment group show --resource-group rmdev-rg --name deploy-apim-https-ci >/dev/null 2>&1; then
-            echo "📋 Found existing deployment, checking status..."
             EXISTING_STATUS=$(az deployment group show --resource-group rmdev-rg --name deploy-apim-https-ci --query properties.provisioningState --output tsv)
-            echo "📊 Existing deployment status: $EXISTING_STATUS"
+            echo "📊 Found existing deployment with status: $EXISTING_STATUS"
             
             if [ "$EXISTING_STATUS" = "Running" ]; then
-              echo "⏳ Existing deployment is running, waiting for completion..."
-              az deployment group wait --resource-group rmdev-rg --name deploy-apim-https-ci --created --timeout 1800
+              echo "🛑 Canceling running deployment to start fresh..."
+              az deployment group cancel --resource-group rmdev-rg --name deploy-apim-https-ci || echo "Cancel failed or deployment already completed"
+              sleep 10
             fi
           fi
           
