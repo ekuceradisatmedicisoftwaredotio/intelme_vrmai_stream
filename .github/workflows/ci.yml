@@ -233,7 +233,7 @@ jobs:
 
       - name: Deploy to AKS
         run: |
-          az aks get-credentials --resource-group rmdev-rg --name rmdev --overwrite-existing
+          az aks get-credentials --resource-group rmdev-rg --name rmdev-aks --overwrite-existing
           kubectl apply -f deploy/helm/values-dev.yaml
           helm upgrade --install streamllm deploy/helm --namespace app-dev --create-namespace --values deploy/helm/values-dev.yaml
           
