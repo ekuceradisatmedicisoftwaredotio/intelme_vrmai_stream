@@ -1,0 +1,158 @@
+# Infrastructure Architecture & Dependencies
+
+## 🏗️ **System Overview**
+
+This document outlines the infrastructure architecture for the StreamLLM ElevenLabs integration, including deployment dependencies and component interactions.
+
+## 🔗 **Component Dependencies**
+
+### **1. Azure Resources Hierarchy**
+```
+Resource Group (rmdev-rg)
+├── Azure Container Registry (ACR)
+├── Azure Kubernetes Service (AKS)
+├── Key Vault (Secrets)
+├── Application Gateway (HTTPS)
+└── Virtual Network (VNet)
+```
+
+### **2. Deployment Order & Dependencies**
+```
+1. ACR Build & Push ✅
+   ↓
+2. AKS Deployment ✅
+   ↓
+3. Wait for LoadBalancer IP ⏳
+   ↓
+4. Application Gateway Deployment ✅
+   ↓
+5. Backend Pool Update ✅
+   ↓
+6. Connectivity Testing ✅
+   ↓
+7. Documentation Update ✅
+```
+
+## 🚀 **Detailed Deployment Flow**
+
+### **Phase 1: Container & AKS Setup**
+- **ACR Build**: Build and push Docker image
+- **AKS Deploy**: Deploy application using Helm
+- **LoadBalancer Wait**: Wait for external IP assignment
+
+### **Phase 2: HTTPS Infrastructure**
+- **Application Gateway**: Deploy with dynamic backend IP
+- **Backend Pool Update**: Configure with AKS LoadBalancer IP
+- **Connectivity Test**: Verify routing works
+
+### **Phase 3: Integration & Documentation**
+- **Webhook URLs**: Update with HTTPS endpoints
+- **Documentation**: Commit changes to repository
+
+## 🔧 **Key Infrastructure Components**
+
+### **Azure Application Gateway**
+- **Purpose**: HTTPS termination and load balancing
+- **Backend**: AKS LoadBalancer IP (dynamic)
+- **SSL**: Self-signed certificate for testing
+- **Ports**: HTTP (80) → HTTPS (443) redirect
+
+### **AKS LoadBalancer**
+- **Type**: Azure Load Balancer (Standard)
+- **IP Assignment**: Dynamic from Azure
+- **Backend**: Kubernetes pods
+- **Health Checks**: TCP port 80
+
+### **Virtual Network**
+- **Address Space**: 10.0.0.0/16
+- **Subnet**: 10.0.1.0/24 (gateway-subnet)
+- **Purpose**: Isolate Application Gateway
+
+## 🚨 **Critical Dependencies**
+
+### **1. LoadBalancer IP Dependency**
+```bash
+# Application Gateway MUST wait for AKS LoadBalancer IP
+BACKEND_IP=$(kubectl -n app-dev get svc streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+```
+
+### **2. Resource ID References**
+```bicep
+// Use resourceId() instead of self-references
+id: resourceId('Microsoft.Network/applicationGateways/frontendIPConfigurations', appGateway.name, 'frontendIPConfig')
+```
+
+### **3. Backend Pool Configuration**
+```bash
+# Update backend pool after Application Gateway deployment
+az network application-gateway address-pool update \
+  --gateway-name "$APP_GATEWAY_NAME" \
+  --name backendPool \
+  --servers "$BACKEND_IP"
+```
+
+## 🔍 **Troubleshooting**
+
+### **Common Issues**
+1. **BCP079 Errors**: Circular references in Bicep
+2. **Backend Pool Empty**: LoadBalancer IP not assigned yet
+3. **Connectivity Failures**: Application Gateway not ready
+
+### **Debug Commands**
+```bash
+# Check AKS LoadBalancer status
+kubectl -n app-dev get svc streamllm -o wide
+
+# Verify Application Gateway backend pool
+az network application-gateway address-pool show \
+  --resource-group rmdev-rg \
+  --gateway-name streamllm-https-gateway \
+  --name backendPool
+
+# Test connectivity
+curl -k -I https://your-app-gateway-ip
+```
+
+## 📊 **Monitoring & Health Checks**
+
+### **Application Gateway Health**
+- **Backend Health**: TCP port 80
+- **SSL Certificate**: Valid HTTPS termination
+- **Routing Rules**: HTTP → HTTPS redirect
+
+### **AKS Health**
+- **Pod Status**: All pods running
+- **Service Status**: LoadBalancer external IP assigned
+- **Network Policy**: Allow inbound traffic
+
+## 🔐 **Security Considerations**
+
+### **SSL/TLS**
+- **Current**: Self-signed certificate (testing)
+- **Production**: Use Azure Key Vault certificates
+- **Protocol**: TLS 1.2+ enforced
+
+### **Network Security**
+- **VNet Isolation**: Application Gateway in dedicated subnet
+- **NSG Rules**: Restrict access to necessary ports
+- **Private Endpoints**: Consider for production
+
+## 🚀 **Next Steps for Production**
+
+1. **SSL Certificates**: Replace self-signed with proper certificates
+2. **Monitoring**: Add Azure Monitor and Application Insights
+3. **Scaling**: Configure auto-scaling for Application Gateway
+4. **Backup**: Implement disaster recovery procedures
+5. **Compliance**: Add security and compliance monitoring
+
+## 📝 **Configuration Files**
+
+- **Bicep**: `deploy/azure/simple-https.bicep`
+- **Helm**: `deploy/helm/values-dev.yaml`
+- **CI/CD**: `.github/workflows/ci.yml`
+- **Secrets**: Azure Key Vault integration
+
+---
+
+*Last updated: $(date)*
+*Architecture version: 1.0*
