@@ -44,7 +44,7 @@ resource publicIp 'Microsoft.Network/publicIPAddresses@2023-09-01' = {
   properties: {
     publicIPAllocationMethod: 'Static'
     dnsSettings: {
-      domainNameLabel: 'streamllm-webhook-https'
+      domainNameLabel: 'streamllm-webhook-apim-${uniqueString(resourceGroup().id)}'
     }
   }
 }
