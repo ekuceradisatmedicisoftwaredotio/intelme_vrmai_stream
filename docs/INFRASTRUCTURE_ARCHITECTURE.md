@@ -138,13 +138,25 @@ curl -k -I https://your-app-gateway-ip
 - **NSG Rules**: Restrict access to necessary ports
 - **Private Endpoints**: Consider for production
 
+## ⚠️ **Manual Configuration Required**
+
+**CRITICAL**: After CI/CD deployment, manual configuration is required:
+
+### **API Management Policy Configuration**
+1. Navigate to Azure Portal → API Management → `streamllm-apim-7lt4g42yylppm`
+2. Configure operation policy for webhook routing
+3. **Full details**: See [Azure APIM Webhook Setup Guide](./azure-apim-webhook-setup.md)
+
+This step is **REQUIRED** for the webhook endpoint to function properly.
+
 ## 🚀 **Next Steps for Production**
 
-1. **SSL Certificates**: Replace self-signed with proper certificates
-2. **Monitoring**: Add Azure Monitor and Application Insights
-3. **Scaling**: Configure auto-scaling for Application Gateway
-4. **Backup**: Implement disaster recovery procedures
-5. **Compliance**: Add security and compliance monitoring
+1. **APIM SKU Upgrade**: Move from Developer to Standard/Premium SKU
+2. **SSL Certificates**: Configure custom domain and certificates
+3. **Monitoring**: Add Azure Monitor and Application Insights
+4. **Rate Limiting**: Configure API rate limiting policies
+5. **Backup**: Implement disaster recovery procedures
+6. **Compliance**: Add security and compliance monitoring
 
 ## 📝 **Configuration Files**
 
