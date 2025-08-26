@@ -59,15 +59,23 @@ jobs:
           set -euo pipefail
           kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
           
-          # Get secrets from Key Vault
+          # Get secrets from Key Vault (with fallbacks for QA testing)
+          OPENAI_API_KEY=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n OPENAI--API--KEY --query value -o tsv || echo "sk-test")
+          PINECONE_API_KEY=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n PINECONE--API--KEY --query value -o tsv || echo "test")
+          AZURE_SERVICE_BUS_CONNECTION=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n AZURE--SERVICE--BUS--CONNECTION --query value -o tsv || echo "test")
+          AZURE_COSMOS_CONNECTION=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n AZURE--COSMOS--CONNECTION --query value -o tsv || echo "test")
           ELEVENLABS_API_KEY=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n ELEVENLABS--API--KEY --query value -o tsv || echo "")
           ELEVENLABS_OUTBOUND_NUMBER=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n ELEVENLABS--OUTBOUND--NUMBER --query value -o tsv || echo "+441218161973")
           ELEVENLABS_WEBHOOK_SECRET=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n ELEVENLABS--WEBHOOK--SECRET --query value -o tsv || echo "")
           ELEVENLABS_AGENT_ID=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n ELEVENLABS--AGENT--ID --query value -o tsv || echo "")
           
-          # Create or update secrets
+          # Create or update secrets (all 8 required by template)
           kubectl -n "$NAMESPACE" delete secret streamllm-secrets --ignore-not-found
           kubectl -n "$NAMESPACE" create secret generic streamllm-secrets \
+            --from-literal=OPENAI--API--KEY="$OPENAI_API_KEY" \
+            --from-literal=PINECONE--API--KEY="$PINECONE_API_KEY" \
+            --from-literal=AZURE--SERVICE--BUS--CONNECTION="$AZURE_SERVICE_BUS_CONNECTION" \
+            --from-literal=AZURE--COSMOS--CONNECTION="$AZURE_COSMOS_CONNECTION" \
             --from-literal=ELEVENLABS--API--KEY="$ELEVENLABS_API_KEY" \
             --from-literal=ELEVENLABS--OUTBOUND--NUMBER="$ELEVENLABS_OUTBOUND_NUMBER" \
             --from-literal=ELEVENLABS--WEBHOOK--SECRET="$ELEVENLABS_WEBHOOK_SECRET" \
