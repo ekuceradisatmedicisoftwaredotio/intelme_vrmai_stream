@@ -1,0 +1,41 @@
+{
+  "type": "webhook",
+  "name": "StreamLLM Transcript Webhook",
+  "description": "Real-time conversation analysis webhook for StreamLLM",
+  "api_schema": {
+    "url": "https://streamllm-apim-7lt4g42yylppm.azure-api.net/webhooks/elevenlabs",
+    "method": "POST",
+    "path_params_schema": [],
+    "query_params_schema": [],
+    "request_body_schema": {
+      "session_id": "{{conversation_id}}",
+      "timestamp": "{{current_timestamp}}",
+      "sender": "{{speaker_type}}",
+      "text": "{{transcript}}",
+      "metadata": {
+        "confidence": "{{confidence}}",
+        "language": "en",
+        "call_id": "{{call_id}}",
+        "duration_seconds": "{{duration}}"
+      }
+    },
+    "request_headers": [
+      {
+        "name": "Content-Type",
+        "value": "application/json"
+      },
+      {
+        "name": "x-elevenlabs-signature", 
+        "value": "webhook-secret-d2211b59ae580c8e865adfb026df5be5"
+      }
+    ],
+    "auth_connection": null
+  },
+  "response_timeout_secs": 20,
+  "dynamic_variables": {
+    "dynamic_variable_placeholders": {}
+  },
+  "assignments": [],
+  "disable_interruptions": false,
+  "force_pre_tool_speech": "auto"
+}

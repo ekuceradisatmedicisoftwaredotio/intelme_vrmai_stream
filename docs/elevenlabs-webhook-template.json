@@ -1,0 +1,110 @@
+{
+  "type": "webhook",
+  "name": "StreamLLM Real-time Transcript Webhook",
+  "description": "Sends real-time conversation transcripts to StreamLLM for AI analysis and strategic insights. Includes both customer and agent speech with metadata for comprehensive conversation intelligence.",
+  "api_schema": {
+    "url": "https://streamllm-apim-7lt4g42yylppm.azure-api.net/webhooks/elevenlabs",
+    "method": "POST",
+    "path_params_schema": [],
+    "query_params_schema": [],
+    "request_body_schema": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "type": "string",
+          "description": "Unique identifier for the conversation/call session",
+          "required": true
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO 8601 timestamp when the transcript was generated",
+          "required": true
+        },
+        "sender": {
+          "type": "string",
+          "enum": ["customer", "agent", "system"],
+          "description": "Who is speaking in the transcript",
+          "required": true
+        },
+        "text": {
+          "type": "string",
+          "description": "The actual transcript text of what was said",
+          "required": true
+        },
+        "metadata": {
+          "type": "object",
+          "description": "Additional information about the transcript",
+          "properties": {
+            "confidence": {
+              "type": "number",
+              "description": "Speech recognition confidence (0.0 to 1.0)"
+            },
+            "language": {
+              "type": "string",
+              "description": "Language code (e.g., 'en')"
+            },
+            "call_id": {
+              "type": "string",
+              "description": "ElevenLabs call identifier"
+            },
+            "duration_seconds": {
+              "type": "number",
+              "description": "Duration of this speech segment in seconds"
+            },
+            "emotion": {
+              "type": "string",
+              "description": "Detected emotion (e.g., 'neutral', 'positive', 'negative')"
+            },
+            "interruption": {
+              "type": "boolean",
+              "description": "Whether this was an interruption"
+            }
+          },
+          "required": false
+        }
+      },
+      "required": ["session_id", "timestamp", "sender", "text"]
+    },
+    "request_headers": [
+      {
+        "name": "Content-Type",
+        "value": "application/json"
+      },
+      {
+        "name": "x-elevenlabs-signature",
+        "value": "{{hmac_sha256(request_body, 'webhook-secret-d2211b59ae580c8e865adfb026df5be5')}}"
+      }
+    ],
+    "auth_connection": null
+  },
+  "response_timeout_secs": 20,
+  "dynamic_variables": {
+    "dynamic_variable_placeholders": {
+      "session_id": "{{conversation_id}}",
+      "timestamp": "{{iso_timestamp}}",
+      "sender": "{{speaker_role}}",
+      "text": "{{transcript_text}}",
+      "metadata": {
+        "confidence": "{{confidence_score}}",
+        "language": "{{language_code}}",
+        "call_id": "{{call_id}}",
+        "duration_seconds": "{{segment_duration}}",
+        "emotion": "{{detected_emotion}}",
+        "interruption": "{{is_interruption}}"
+      }
+    }
+  },
+  "assignments": [
+    {
+      "variable": "webhook_response",
+      "value": "{{response_body}}"
+    },
+    {
+      "variable": "webhook_status",
+      "value": "{{response_status}}"
+    }
+  ],
+  "disable_interruptions": false,
+  "force_pre_tool_speech": "auto"
+}
