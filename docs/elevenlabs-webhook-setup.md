@@ -6,7 +6,7 @@ This document provides step-by-step instructions for configuring ElevenLabs to s
 ## Webhook Configuration
 
 ### Basic Information
-- **Webhook URL**: `http://40.120.115.196/webhooks/elevenlabs`
+- **Webhook URL**: `https://streamllm-apim-7lt4g42yylppm.azure-api.net/webhooks/elevenlabs`
 - **Webhook Secret**: `webhook-secret-d2211b59ae580c8e865adfb026df5be5`
 - **Method**: POST
 - **Content-Type**: application/json
@@ -182,7 +182,7 @@ conversation_id = outbound_call.conversation_id
 
 ### Test Webhook
 ```bash
-curl -X POST http://40.120.115.196/webhooks/elevenlabs \
+curl -X POST https://streamllm-apim-7lt4g42yylppm.azure-api.net/webhooks/elevenlabs \
   -H "Content-Type: application/json" \
   -H "x-elevenlabs-signature: [calculated_signature]" \
   -d '{
@@ -216,6 +216,6 @@ If you encounter any issues with webhook configuration:
 
 - Keep the webhook secret secure
 - Never expose the secret in client-side code
-- Use HTTPS in production (currently using HTTP for testing)
+- Using HTTPS in production (secure webhook endpoint)
 - Rotate the secret periodically
 - Monitor for unauthorized webhook attempts
