@@ -11,6 +11,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.o.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - name: Azure login
