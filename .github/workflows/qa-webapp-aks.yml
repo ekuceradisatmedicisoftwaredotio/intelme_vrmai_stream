@@ -52,6 +52,26 @@ jobs:
         run: |
           set -euo pipefail
           az aks get-credentials -g "$RG_NAME" -n "$AKS_NAME" --overwrite-existing --file "$RUNNER_TEMP/kubeconfig"
+      - name: Create secrets in QA namespace
+        env:
+          KUBECONFIG: ${{ runner.temp }}/kubeconfig
+        run: |
+          set -euo pipefail
+          kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
+          
+          # Get secrets from Key Vault
+          ELEVENLABS_API_KEY=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n ELEVENLABS--API--KEY --query value -o tsv || echo "")
+          ELEVENLABS_OUTBOUND_NUMBER=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n ELEVENLABS--OUTBOUND--NUMBER --query value -o tsv || echo "+441218161973")
+          ELEVENLABS_WEBHOOK_SECRET=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n ELEVENLABS--WEBHOOK--SECRET --query value -o tsv || echo "")
+          ELEVENLABS_AGENT_ID=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n ELEVENLABS--AGENT--ID --query value -o tsv || echo "")
+          
+          # Create or update secrets
+          kubectl -n "$NAMESPACE" delete secret streamllm-secrets --ignore-not-found
+          kubectl -n "$NAMESPACE" create secret generic streamllm-secrets \
+            --from-literal=ELEVENLABS--API--KEY="$ELEVENLABS_API_KEY" \
+            --from-literal=ELEVENLABS--OUTBOUND--NUMBER="$ELEVENLABS_OUTBOUND_NUMBER" \
+            --from-literal=ELEVENLABS--WEBHOOK--SECRET="$ELEVENLABS_WEBHOOK_SECRET" \
+            --from-literal=ELEVENLABS--AGENT--ID="$ELEVENLABS_AGENT_ID"
       - name: Deploy QA WebApp chart
         env:
           KUBECONFIG: ${{ runner.temp }}/kubeconfig
@@ -59,7 +79,6 @@ jobs:
           set -euo pipefail
           SERVER="${{ secrets.ACR_NAME }}.azurecr.io"
           TAG='${{ needs.build.outputs.tag }}'
-          kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f -
           helm upgrade --install "$CHART_RELEASE" "$CHART_PATH" \
             -n "$NAMESPACE" \
             --set image.repository="$SERVER/streamllm-qa" \
