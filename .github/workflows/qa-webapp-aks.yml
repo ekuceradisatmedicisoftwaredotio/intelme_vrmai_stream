@@ -68,8 +68,9 @@ jobs:
           ELEVENLABS_OUTBOUND_NUMBER=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n ELEVENLABS--OUTBOUND--NUMBER --query value -o tsv || echo "+441218161973")
           ELEVENLABS_WEBHOOK_SECRET=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n ELEVENLABS--WEBHOOK--SECRET --query value -o tsv || echo "")
           ELEVENLABS_AGENT_ID=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n ELEVENLABS--AGENT--ID --query value -o tsv || echo "")
+          REDIS_URL=$(az keyvault secret show --vault-name ${{ secrets.KV_NAME }} -n REDIS--URL --query value -o tsv || echo "")
           
-          # Create or update secrets (all 8 required by template)
+          # Create or update secrets (all required by template including REDIS--URL)
           kubectl -n "$NAMESPACE" delete secret streamllm-secrets --ignore-not-found
           kubectl -n "$NAMESPACE" create secret generic streamllm-secrets \
             --from-literal=OPENAI--API--KEY="$OPENAI_API_KEY" \
@@ -79,7 +80,8 @@ jobs:
             --from-literal=ELEVENLABS--API--KEY="$ELEVENLABS_API_KEY" \
             --from-literal=ELEVENLABS--OUTBOUND--NUMBER="$ELEVENLABS_OUTBOUND_NUMBER" \
             --from-literal=ELEVENLABS--WEBHOOK--SECRET="$ELEVENLABS_WEBHOOK_SECRET" \
-            --from-literal=ELEVENLABS--AGENT--ID="$ELEVENLABS_AGENT_ID"
+            --from-literal=ELEVENLABS--AGENT--ID="$ELEVENLABS_AGENT_ID" \
+            --from-literal=REDIS--URL="$REDIS_URL"
       - name: Deploy QA WebApp chart
         env:
           KUBECONFIG: ${{ runner.temp }}/kubeconfig
