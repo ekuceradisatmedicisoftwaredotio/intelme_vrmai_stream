@@ -1,6 +1,12 @@
 name: QA WebApp on AKS
 
 on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'qa_webapp/**'
+      - 'deploy/helm/**'
+      - '.github/workflows/qa-webapp-aks.yml'
   workflow_dispatch:
     inputs:
       imageTag:
