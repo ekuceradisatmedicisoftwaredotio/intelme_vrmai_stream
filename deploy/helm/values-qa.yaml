@@ -39,6 +39,7 @@ secretEnv:
 probes:
   enabled: true
   path: /
+  port: 8001
   liveness:
     initialDelaySeconds: 10
     periodSeconds: 10
