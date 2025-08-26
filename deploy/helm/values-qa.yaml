@@ -33,6 +33,8 @@ secretEnv:
     key: ELEVENLABS--OUTBOUND--NUMBER
   - name: ELEVENLABS_WEBHOOK_SECRET
     key: ELEVENLABS--WEBHOOK--SECRET
+  - name: ELEVENLABS_AGENT_ID
+    key: ELEVENLABS--AGENT--ID
 
 probes:
   enabled: true
