@@ -398,16 +398,32 @@ jobs:
           echo "🔐 Creating secrets in QA namespace..."
           kubectl create namespace qa --dry-run=client -o yaml | kubectl apply -f -
           
-          # Get secrets from Key Vault and create Kubernetes secret
-          OPENAI_API_KEY=$(az keyvault secret show --vault-name $KV_NAME -n OPENAI--API--KEY --query value -o tsv || echo "dummy-key")
-          PINECONE_API_KEY=$(az keyvault secret show --vault-name $KV_NAME -n PINECONE--API--KEY --query value -o tsv || echo "dummy-key")
-          AZURE_SERVICE_BUS_CONNECTION=$(az keyvault secret show --vault-name $KV_NAME -n AZURE--SERVICE--BUS--CONNECTION --query value -o tsv || echo "dummy-connection")
-          AZURE_COSMOS_CONNECTION=$(az keyvault secret show --vault-name $KV_NAME -n AZURE--COSMOS--CONNECTION --query value -o tsv || echo "dummy-connection")
-          ELEVENLABS_API_KEY=$(az keyvault secret show --vault-name $KV_NAME -n ELEVENLABS--API--KEY --query value -o tsv || echo "dummy-key")
-          ELEVENLABS_OUTBOUND_NUMBER=$(az keyvault secret show --vault-name $KV_NAME -n ELEVENLABS--OUTBOUND--NUMBER --query value -o tsv || echo "+441218161973")
-          ELEVENLABS_WEBHOOK_SECRET=$(az keyvault secret show --vault-name $KV_NAME -n ELEVENLABS--WEBHOOK--SECRET --query value -o tsv || echo "dummy-secret")
-          ELEVENLABS_AGENT_ID=$(az keyvault secret show --vault-name $KV_NAME -n ELEVENLABS--AGENT--ID --query value -o tsv || echo "dummy-agent-id")
-          REDIS_URL=$(az keyvault secret show --vault-name $KV_NAME -n REDIS--URL --query value -o tsv || echo "redis://localhost:6379")
+          # Get secrets from Key Vault and create Kubernetes secret (with better error handling)
+          echo "🔐 Fetching secrets from Key Vault..."
+          
+          # Function to get secret with fallback
+          get_secret() {
+            local secret_name=$1
+            local fallback_value=$2
+            local result
+            result=$(az keyvault secret show --vault-name $KV_NAME -n "$secret_name" --query value -o tsv 2>/dev/null || echo "")
+            if [ -z "$result" ]; then
+              echo "⚠️  Secret $secret_name not found, using fallback: $fallback_value"
+              echo "$fallback_value"
+            else
+              echo "$result"
+            fi
+          }
+          
+          OPENAI_API_KEY=$(get_secret "OPENAI--API--KEY" "dummy-key")
+          PINECONE_API_KEY=$(get_secret "PINECONE--API--KEY" "dummy-key")
+          AZURE_SERVICE_BUS_CONNECTION=$(get_secret "AZURE--SERVICE--BUS--CONNECTION" "dummy-connection")
+          AZURE_COSMOS_CONNECTION=$(get_secret "AZURE--COSMOS--CONNECTION" "dummy-connection")
+          ELEVENLABS_API_KEY=$(get_secret "ELEVENLABS--API--KEY" "dummy-key")
+          ELEVENLABS_OUTBOUND_NUMBER=$(get_secret "ELEVENLABS--OUTBOUND--NUMBER" "+441218161973")
+          ELEVENLABS_WEBHOOK_SECRET=$(get_secret "ELEVENLABS--WEBHOOK--SECRET" "dummy-secret")
+          ELEVENLABS_AGENT_ID=$(get_secret "ELEVENLABS--AGENT--ID" "dummy-agent-id")
+          REDIS_URL=$(get_secret "REDIS--URL" "redis://localhost:6379")
           
           # Create Kubernetes secret
           kubectl create secret generic streamllm-secrets \
