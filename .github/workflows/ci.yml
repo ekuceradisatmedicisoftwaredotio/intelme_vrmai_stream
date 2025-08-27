@@ -348,11 +348,18 @@ jobs:
           git commit -m "ci: Update webhook URLs to HTTPS endpoint from API Management" || echo "No changes to commit"
           git push origin main || echo "Push failed or no changes"
           
+  qa_webapp_deploy:
+    if: contains(github.event.head_commit.modified, 'qa_webapp/') || contains(github.event.head_commit.added, 'qa_webapp/')
+    runs-on: ubuntu-latest
+    needs: [build_deploy]
+    env:
+      AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
+      KV_NAME: ${{ secrets.KV_NAME }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        
       - name: Deploy QA WebApp to AKS
-        if: contains(github.event.head_commit.modified, 'qa_webapp/') || contains(github.event.head_commit.added, 'qa_webapp/')
-        env:
-          AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
-          KV_NAME: ${{ secrets.KV_NAME }}
         run: |
           echo "🚀 Deploying QA WebApp to AKS..."
           
