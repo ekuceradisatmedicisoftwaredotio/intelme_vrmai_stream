@@ -38,6 +38,8 @@ except Exception:
 	logger = logging.getLogger("qa")
 	logger.setLevel(logging.INFO)
 
+# Trigger deployment to ensure all dependencies are installed
+
 
 class OutboundRequest(BaseModel):
 	phoneNumber: str
@@ -254,7 +256,7 @@ async def index() -> HTMLResponse:
       status.textContent = 'Initiating call...';
       
       try {
-        const resp = await fetch('/api/calls/outbound', {
+        const resp = await fetch('http://20.233.172.149/api/calls/outbound', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ phoneNumber: phone })
@@ -299,7 +301,7 @@ async def index() -> HTMLResponse:
       const status = document.getElementById('callStatus');
       const timer = setInterval(async () => {
         try {
-          const r = await fetch('/api/calls/' + callId + '/status');
+          const r = await fetch('http://20.233.172.149/api/calls/' + callId + '/status');
           const s = await r.json();
           status.textContent = JSON.stringify(s, null, 2);
           
