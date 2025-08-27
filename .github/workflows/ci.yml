@@ -441,7 +441,7 @@ jobs:
           
           # Deploy to AKS using Helm
           echo "🚀 Deploying to AKS..."
-          helm upgrade --install streamllm deploy/helm \
+          helm upgrade --install streamllm-qa deploy/helm \
             --namespace qa \
             --create-namespace \
             --values deploy/helm/values-qa.yaml \
