@@ -348,6 +348,79 @@ jobs:
           git commit -m "ci: Update webhook URLs to HTTPS endpoint from API Management" || echo "No changes to commit"
           git push origin main || echo "Push failed or no changes"
           
+      - name: Deploy QA WebApp to AKS
+        if: contains(github.event.head_commit.modified, 'qa_webapp/') || contains(github.event.head_commit.added, 'qa_webapp/')
+        env:
+          AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
+          KV_NAME: ${{ secrets.KV_NAME }}
+        run: |
+          echo "🚀 Deploying QA WebApp to AKS..."
+          
+          # Login to Azure
+          echo "🔐 Logging into Azure..."
+          az login --service-principal \
+            --username ${{ secrets.AZURE_CLIENT_ID }} \
+            --password ${{ secrets.AZURE_CLIENT_SECRET }} \
+            --tenant ${{ secrets.AZURE_TENANT_ID }}
+          
+          # Set subscription
+          az account set --subscription ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          
+          # Get AKS credentials
+          echo "🔑 Getting AKS credentials..."
+          az aks get-credentials --resource-group rmdev-rg --name rmdev-aks --overwrite
+          
+          # Login to ACR
+          echo "🔐 Logging into Azure Container Registry..."
+          az acr login --name rmdevacr30204
+          
+          # Build and push QA webapp image
+          echo "🔨 Building QA webapp image..."
+          docker build -t rmdevacr30204.azurecr.io/streamllm-qa:qa-${{ github.sha }} -f qa_webapp/Dockerfile .
+          
+          echo "📤 Pushing to Azure Container Registry..."
+          docker push rmdevacr30204.azurecr.io/streamllm-qa:qa-${{ github.sha }}
+          
+          # Create secrets in QA namespace
+          echo "🔐 Creating secrets in QA namespace..."
+          kubectl create namespace qa --dry-run=client -o yaml | kubectl apply -f -
+          
+          # Get secrets from Key Vault and create Kubernetes secret
+          OPENAI_API_KEY=$(az keyvault secret show --vault-name $KV_NAME -n OPENAI--API--KEY --query value -o tsv || echo "dummy-key")
+          PINECONE_API_KEY=$(az keyvault secret show --vault-name $KV_NAME -n PINECONE--API--KEY --query value -o tsv || echo "dummy-key")
+          AZURE_SERVICE_BUS_CONNECTION=$(az keyvault secret show --vault-name $KV_NAME -n AZURE--SERVICE--BUS--CONNECTION --query value -o tsv || echo "dummy-connection")
+          AZURE_COSMOS_CONNECTION=$(az keyvault secret show --vault-name $KV_NAME -n AZURE--COSMOS--CONNECTION --query value -o tsv || echo "dummy-connection")
+          ELEVENLABS_API_KEY=$(az keyvault secret show --vault-name $KV_NAME -n ELEVENLABS--API--KEY --query value -o tsv || echo "dummy-key")
+          ELEVENLABS_OUTBOUND_NUMBER=$(az keyvault secret show --vault-name $KV_NAME -n ELEVENLABS--OUTBOUND--NUMBER --query value -o tsv || echo "+441218161973")
+          ELEVENLABS_WEBHOOK_SECRET=$(az keyvault secret show --vault-name $KV_NAME -n ELEVENLABS--WEBHOOK--SECRET --query value -o tsv || echo "dummy-secret")
+          ELEVENLABS_AGENT_ID=$(az keyvault secret show --vault-name $KV_NAME -n ELEVENLABS--AGENT--ID --query value -o tsv || echo "dummy-agent-id")
+          REDIS_URL=$(az keyvault secret show --vault-name $KV_NAME -n REDIS--URL --query value -o tsv || echo "redis://localhost:6379")
+          
+          # Create Kubernetes secret
+          kubectl create secret generic streamllm-secrets \
+            --namespace qa \
+            --from-literal=OPENAI_API_KEY="$OPENAI_API_KEY" \
+            --from-literal=PINECONE_API_KEY="$PINECONE_API_KEY" \
+            --from-literal=AZURE_SERVICE_BUS_CONNECTION="$AZURE_SERVICE_BUS_CONNECTION" \
+            --from-literal=AZURE_COSMOS_CONNECTION="$AZURE_COSMOS_CONNECTION" \
+            --from-literal=ELEVENLABS_API_KEY="$ELEVENLABS_API_KEY" \
+            --from-literal=ELEVENLABS_OUTBOUND_NUMBER="$ELEVENLABS_OUTBOUND_NUMBER" \
+            --from-literal=ELEVENLABS_WEBHOOK_SECRET="$ELEVENLABS_WEBHOOK_SECRET" \
+            --from-literal=ELEVENLABS_AGENT_ID="$ELEVENLABS_AGENT_ID" \
+            --from-literal=REDIS_URL="$REDIS_URL" \
+            --dry-run=client -o yaml | kubectl apply -f -
+          
+          # Deploy to AKS using Helm
+          echo "🚀 Deploying to AKS..."
+          helm upgrade --install streamllm deploy/helm \
+            --namespace qa \
+            --create-namespace \
+            --set image.repository=rmdevacr30204.azurecr.io/streamllm-qa \
+            --set image.tag=qa-${{ github.sha }} \
+            --wait --timeout=10m
+          
+          echo "✅ QA WebApp deployed successfully!"
+          
       - name: Notify deployment success
         run: |
           echo "🎉 Deployment completed successfully!"
@@ -355,6 +428,7 @@ jobs:
           echo "🔒 HTTPS enabled via Azure API Management (Developer SKU - No VNet)"
           echo "🔗 Webhook endpoint: $WEBHOOK_URL"
           echo "🎯 API Management service: $APIM_NAME"
+          echo "🧪 QA WebApp deployed to AKS (if qa_webapp/ changed)"
           echo ""
           echo "✅ Ready for ElevenLabs webhook integration!"
           echo "📋 Note: Developer SKU does not support VNet integration"
