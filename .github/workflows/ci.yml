@@ -444,6 +444,7 @@ jobs:
           helm upgrade --install streamllm deploy/helm \
             --namespace qa \
             --create-namespace \
+            --values deploy/helm/values-qa.yaml \
             --set image.repository=rmdevacr30204.azurecr.io/streamllm-qa \
             --set image.tag=qa-${{ github.sha }} \
             --wait --timeout=10m

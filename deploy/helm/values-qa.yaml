@@ -1,5 +1,5 @@
 image:
-  repository: acrllmdev.azurecr.io/streamllm-qa
+  repository: rmdevacr30204.azurecr.io/streamllm-qa
   tag: latest
   pullPolicy: IfNotPresent
 
