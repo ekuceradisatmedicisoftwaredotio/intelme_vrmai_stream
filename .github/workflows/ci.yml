@@ -75,6 +75,9 @@ jobs:
             echo "AKS info:" && az aks show -g "$RG_NAME" -n "$AKS_NAME" -o table || true
             echo "Key Vault info:" && az keyvault show -n "$KV_NAME" -o table || true
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build image, prepare kubeconfig, and sync secrets
         id: prepare
         uses: azure/cli@v2
@@ -100,7 +103,7 @@ jobs:
             IMG="$ACR_LOGIN/$IMAGE_NAME:$IMG_TAG"
 
             echo "ACR build: $IMG"
-            az acr build -r "$ACR_NAME" -t "$IMG" .
+            az acr build -r "$ACR_NAME" -t "$IMG" . --build-arg BUILDKIT_INLINE_CACHE=1
 
             echo "Get AKS credentials (writing to workspace kubeconfig)..."
             az aks get-credentials -g "$RG_NAME" -n "$AKS_NAME" --overwrite-existing --file "$GITHUB_WORKSPACE/kubeconfig"
@@ -151,6 +154,14 @@ jobs:
 
       - name: Setup Helm
         uses: azure/setup-helm@v4
+
+      - name: Cache Azure CLI state
+        uses: actions/cache@v3
+        with:
+          path: ~/.azure
+          key: ${{ runner.os }}-azure-${{ hashFiles('**/requirements*.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-azure-
 
       - name: Set kubeconfig for runner
         run: |
@@ -364,6 +375,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         
+      - name: Set up Docker Buildx for QA
+        uses: docker/setup-buildx-action@v3
+        
       - name: Deploy QA WebApp to AKS
         run: |
           echo "🚀 Deploying QA WebApp to AKS..."
@@ -389,10 +403,13 @@ jobs:
           
           # Build and push QA webapp image
           echo "🔨 Building QA webapp image..."
-          docker build -t rmdevacr30204.azurecr.io/streamllm-qa:qa-${{ github.sha }} -f qa_webapp/Dockerfile .
+          docker buildx build --cache-from type=registry,ref=rmdevacr30204.azurecr.io/streamllm-qa:cache \
+            --cache-to type=registry,ref=rmdevacr30204.azurecr.io/streamllm-qa:cache,mode=max \
+            -t rmdevacr30204.azurecr.io/streamllm-qa:qa-${{ github.sha }} \
+            -f qa_webapp/Dockerfile \
+            --push .
           
-          echo "📤 Pushing to Azure Container Registry..."
-          docker push rmdevacr30204.azurecr.io/streamllm-qa:qa-${{ github.sha }}
+          echo "📤 Image built and pushed to Azure Container Registry with caching"
           
           # Create secrets in QA namespace
           echo "🔐 Creating secrets in QA namespace..."
