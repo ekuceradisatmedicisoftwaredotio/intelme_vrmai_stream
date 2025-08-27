@@ -28,6 +28,9 @@ param skuCount int = 1
 @description('Backend service URL')
 param backendServiceUrl string
 
+@description('QA WebApp service URL')
+param qaWebappServiceUrl string = 'http://20.233.172.149'
+
 @description('Location for all resources.')
 param location string = resourceGroup().location
 
@@ -81,6 +84,56 @@ resource policy 'Microsoft.ApiManagement/service/apis/operations/policies@2023-0
   name: 'policy'
   properties: {
     value: '<policies><inbound><base /><rewrite-uri template="/webhooks/elevenlabs" /></inbound><backend><base /></backend><outbound><base /></outbound><on-error><base /></on-error></policies>'
+  }
+}
+
+// QA WebApp API - for the test website
+resource qaWebappApi 'Microsoft.ApiManagement/service/apis@2023-05-01-preview' = {
+  parent: apiManagement
+  name: 'qa-webapp'
+  properties: {
+    displayName: 'QA WebApp'
+    description: 'API for QA webapp testing interface'
+    protocols: ['https']
+    path: 'qa'
+    serviceUrl: qaWebappServiceUrl
+    subscriptionRequired: false
+  }
+}
+
+// QA WebApp root operation (GET /)
+resource qaWebappRootOperation 'Microsoft.ApiManagement/service/apis/operations@2023-05-01-preview' = {
+  parent: qaWebappApi
+  name: 'get-root'
+  properties: {
+    displayName: 'Get QA WebApp Root'
+    method: 'GET'
+    urlTemplate: '/'
+    description: 'Get the main QA webapp interface'
+  }
+}
+
+// QA WebApp outbound call operation (POST /api/calls/outbound)
+resource qaWebappOutboundOperation 'Microsoft.ApiManagement/service/apis/operations@2023-05-01-preview' = {
+  parent: qaWebappApi
+  name: 'post-outbound'
+  properties: {
+    displayName: 'Post Outbound Call'
+    method: 'POST'
+    urlTemplate: '/api/calls/outbound'
+    description: 'Initiate an outbound call via ElevenLabs'
+  }
+}
+
+// QA WebApp catch-all operation for other paths
+resource qaWebappCatchAllOperation 'Microsoft.ApiManagement/service/apis/operations@2023-05-01-preview' = {
+  parent: qaWebappApi
+  name: 'all-paths'
+  properties: {
+    displayName: 'All QA WebApp Paths'
+    method: '*'
+    urlTemplate: '/*'
+    description: 'Catch-all operation for all other QA webapp paths'
   }
 }
 

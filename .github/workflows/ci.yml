@@ -296,12 +296,18 @@ jobs:
           DEPLOYMENT_NAME="apim-no-vnet-$(date +%s)"
           BACKEND_SERVICE_URL="http://$BACKEND_IP"
           
+          # Get QA webapp IP for API Management
+          echo "🔍 Getting QA webapp IP for API Management..."
+          QA_WEBAPP_IP=$(kubectl get service -n qa streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "20.233.172.149")
+          QA_WEBAPP_SERVICE_URL="http://$QA_WEBAPP_IP"
+          echo "📍 QA WebApp Service URL: $QA_WEBAPP_SERVICE_URL"
+          
           echo "🚀 Starting APIM deployment (Developer SKU - No VNet)..."
           az deployment group create \
             --resource-group rmdev-rg \
             --template-file deploy/azure/api-management-complete.bicep \
             --name "$DEPLOYMENT_NAME" \
-            --parameters backendServiceUrl="$BACKEND_SERVICE_URL"
+            --parameters backendServiceUrl="$BACKEND_SERVICE_URL" qaWebappServiceUrl="$QA_WEBAPP_SERVICE_URL"
           
           echo "🔍 Getting deployment outputs..."
           WEBHOOK_URL=$(az deployment group show \
