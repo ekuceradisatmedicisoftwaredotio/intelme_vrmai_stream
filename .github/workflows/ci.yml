@@ -300,6 +300,7 @@ jobs:
           echo "✅ Cleanup completed"
           
       - name: Deploy API Management (No VNet - Developer SKU)
+        needs: [qa_webapp_deploy]
         run: |
           echo "🚀 Deploying Azure API Management without VNet (Developer SKU limitation)"
           echo "📍 Backend Service: http://$BACKEND_IP"
@@ -307,9 +308,9 @@ jobs:
           DEPLOYMENT_NAME="apim-no-vnet-$(date +%s)"
           BACKEND_SERVICE_URL="http://$BACKEND_IP"
           
-          # Get QA webapp IP for API Management
-          echo "🔍 Getting QA webapp IP for API Management..."
-          QA_WEBAPP_IP=$(kubectl get service -n qa streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "74.162.182.223")
+          # Use QA webapp IP from previous job output
+          echo "🔍 Using QA webapp IP from deployment output..."
+          QA_WEBAPP_IP="${{ needs.qa_webapp_deploy.outputs.qa_webapp_ip }}"
           QA_WEBAPP_SERVICE_URL="http://$QA_WEBAPP_IP"
           echo "📍 QA WebApp Service URL: $QA_WEBAPP_SERVICE_URL"
           
@@ -368,6 +369,8 @@ jobs:
   qa_webapp_deploy:
     runs-on: ubuntu-latest
     needs: [build_deploy]
+    outputs:
+      qa_webapp_ip: ${{ steps.deploy.outputs.qa_webapp_ip }}
     env:
       AZURE_CREDENTIALS: ${{ secrets.AZURE_CREDENTIALS }}
       KV_NAME: ${{ secrets.KV_NAME }}
@@ -471,6 +474,12 @@ jobs:
             --set image.repository=rmdevacr30204.azurecr.io/streamllm-qa \
             --set image.tag=qa-${{ github.sha }} \
             --wait --timeout=10m
+          
+          # Get the current LoadBalancer IP and set it as output
+          echo "🔍 Getting current LoadBalancer IP..."
+          CURRENT_IP=$(kubectl get service -n qa streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+          echo "📍 Current LoadBalancer IP: $CURRENT_IP"
+          echo "qa_webapp_ip=$CURRENT_IP" >> $GITHUB_OUTPUT
           
           echo "✅ QA WebApp deployed successfully!"
           
