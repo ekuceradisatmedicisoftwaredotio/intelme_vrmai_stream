@@ -6,6 +6,7 @@ from typing import List, Dict, Any, Optional
 import asyncio
 import os
 import json
+import httpx
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
@@ -620,6 +621,29 @@ async def elevenlabs_webhook(request: Request, x_elevenlabs_signature: Optional[
             "timestamp": msg.timestamp.isoformat(),
             "metadata": msg.metadata
         })
+        
+        # Forward transcript to QA webapp for real-time display
+        try:
+            qa_webapp_url = os.getenv("QA_WEBAPP_URL", "http://74.162.192.97")
+            qa_webapp_webhook_url = f"{qa_webapp_url}/api/calls/webhook/elevenlabs"
+            
+            # Forward the webhook data to QA webapp
+            async with httpx.AsyncClient() as client:
+                await client.post(
+                    qa_webapp_webhook_url,
+                    json={
+                        "callId": msg.session_id,
+                        "status": "ACTIVE",
+                        "timestamp": msg.timestamp.isoformat(),
+                        "sender": msg.sender,
+                        "text": msg.text,
+                        "metadata": msg.metadata
+                    },
+                    timeout=5.0
+                )
+        except Exception as e:
+            # Log but don't fail the main webhook
+            logger.warning(f"Failed to forward to QA webapp: {e}")
         
         closed, window = ingestion.add_event(msg)
         result: Optional[Dict[str, Any]] = None
