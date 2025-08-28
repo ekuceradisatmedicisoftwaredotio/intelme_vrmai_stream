@@ -256,7 +256,7 @@ async def index() -> HTMLResponse:
       status.textContent = 'Initiating call...';
       
       try {
-        const resp = await fetch('http://74.162.182.223/api/calls/outbound', {
+        const resp = await fetch('https://streamllm-apim.azure-api.net/qa/api/calls/outbound', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ phoneNumber: phone })
@@ -301,7 +301,7 @@ async def index() -> HTMLResponse:
       const status = document.getElementById('callStatus');
       const timer = setInterval(async () => {
         try {
-          const r = await fetch('http://74.162.182.223/api/calls/' + callId + '/status');
+          const r = await fetch('https://streamllm-apim.azure-api.net/qa/api/calls/' + callId + '/status');
           const s = await r.json();
           status.textContent = JSON.stringify(s, null, 2);
           
