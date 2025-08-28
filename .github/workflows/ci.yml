@@ -415,6 +415,12 @@ jobs:
           echo "🔐 Creating secrets in QA namespace..."
           kubectl create namespace qa --dry-run=client -o yaml | kubectl apply -f -
           
+          # Clean up conflicting resources from previous deployments
+          echo "🧹 Cleaning up conflicting resources..."
+          kubectl delete service streamllm -n qa --ignore-not-found
+          kubectl delete deployment streamllm -n qa --ignore-not-found
+          kubectl delete helmrelease qa-webapp -n qa --ignore-not-found 2>/dev/null || true
+          
           # Get secrets from Key Vault and create Kubernetes secret (with better error handling)
           echo "🔐 Fetching secrets from Key Vault..."
           
