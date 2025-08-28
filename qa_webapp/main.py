@@ -167,8 +167,9 @@ async def index() -> HTMLResponse:
 
     // Initialize WebSocket connection
     function initWebSocket() {
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = protocol + '//' + window.location.host + '/ws';
+      // WebSocket must connect directly to backend (not through APIM)
+      // Use the current LoadBalancer IP for WebSocket connections
+      const wsUrl = 'ws://74.162.195.162/ws';
       
       websocket = new WebSocket(wsUrl);
       
@@ -375,6 +376,9 @@ async def webhook_elevenlabs(event: Dict[str, Any]) -> Dict[str, Any]:
 	call_id = event.get("callId") or event.get("sessionId") or event.get("conversation_id") or event.get("id")
 	status = event.get("status") or event.get("state")
 	
+	# Log webhook data
+	logging.getLogger("qa").info(f"Webhook received: call_id={call_id}, sender={event.get('sender')}, text={event.get('text', event.get('transcript', ''))[:50]}...")
+	
 	# Update call status if provided
 	if call_id and status:
 		_statuses[call_id] = {"callId": call_id, "status": status, "updatedAt": _now_iso()}
@@ -389,6 +393,8 @@ async def webhook_elevenlabs(event: Dict[str, Any]) -> Dict[str, Any]:
 			"text": event.get("text", event.get("transcript", "")),
 			"metadata": event.get("metadata", {})
 		}
+		
+		logging.getLogger("qa").info(f"Broadcasting to {len(_websocket_connections)} WebSocket clients")
 		await broadcast_to_websockets(broadcast_data)
 	
 	return {"ok": True}
@@ -419,15 +425,21 @@ async def websocket_endpoint(websocket: WebSocket):
 	await websocket.accept()
 	_websocket_connections.append(websocket)
 	
+	# Log WebSocket connection
+	logging.getLogger("qa").info(f"WebSocket connected. Total connections: {len(_websocket_connections)}")
+	
 	try:
 		while True:
 			# Keep connection alive and handle any incoming messages
 			await websocket.receive_text()
 	except WebSocketDisconnect:
-		pass
+		logging.getLogger("qa").info("WebSocket disconnected")
+	except Exception as e:
+		logging.getLogger("qa").error(f"WebSocket error: {e}")
 	finally:
 		if websocket in _websocket_connections:
 			_websocket_connections.remove(websocket)
+		logging.getLogger("qa").info(f"WebSocket removed. Total connections: {len(_websocket_connections)}")
 
 
 @app.get("/api/calls/{call_id}/status")
