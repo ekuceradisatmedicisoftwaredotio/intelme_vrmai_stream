@@ -2,7 +2,7 @@
 // Reference: https://learn.microsoft.com/en-us/azure/api-management/
 
 @description('Name of the API Management service')
-param apimServiceName string = 'streamllm-apim-${uniqueString(resourceGroup().id)}'
+param apimServiceName string = 'streamllm-apim'
 
 @description('The email address of the owner of the service')
 param publisherEmail string = 'admin@streamllm.com'
