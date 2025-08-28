@@ -399,6 +399,36 @@ async def webhook_elevenlabs(event: Dict[str, Any]) -> Dict[str, Any]:
 	
 	return {"ok": True}
 
+@app.post("/webhooks/elevenlabs")
+async def direct_webhook_elevenlabs(event: Dict[str, Any]) -> Dict[str, Any]:
+	"""Direct webhook endpoint for ElevenLabs (bypasses main API Gateway)"""
+	# TODO: validate signature if provided by ElevenLabs
+	call_id = event.get("session_id") or event.get("callId") or event.get("conversation_id") or event.get("id")
+	status = event.get("status") or event.get("state")
+	
+	# Log webhook data
+	logging.getLogger("qa").info(f"Direct webhook received: call_id={call_id}, sender={event.get('sender')}, text={event.get('text', event.get('transcript', ''))[:50]}...")
+	
+	# Update call status if provided
+	if call_id and status:
+		_statuses[call_id] = {"callId": call_id, "status": status, "updatedAt": _now_iso()}
+	
+	# Broadcast transcript data to all connected WebSocket clients
+	if event.get("text") or event.get("transcript"):
+		broadcast_data = {
+			"type": "transcript",
+			"session_id": call_id,
+			"timestamp": event.get("timestamp", _now_iso()),
+			"sender": event.get("sender", "unknown"),
+			"text": event.get("text", event.get("transcript", "")),
+			"metadata": event.get("metadata", {})
+		}
+		
+		logging.getLogger("qa").info(f"Broadcasting to {len(_websocket_connections)} WebSocket clients")
+		await broadcast_to_websockets(broadcast_data)
+	
+	return {"ok": True}
+
 
 async def broadcast_to_websockets(data: Dict[str, Any]) -> None:
 	"""Broadcast data to all connected WebSocket clients"""
