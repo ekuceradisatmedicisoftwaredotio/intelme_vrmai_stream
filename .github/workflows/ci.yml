@@ -309,7 +309,7 @@ jobs:
           
           # Get QA webapp IP for API Management
           echo "🔍 Getting QA webapp IP for API Management..."
-          QA_WEBAPP_IP=$(kubectl get service -n qa streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "20.233.172.149")
+          QA_WEBAPP_IP=$(kubectl get service -n qa streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "74.162.182.223")
           QA_WEBAPP_SERVICE_URL="http://$QA_WEBAPP_IP"
           echo "📍 QA WebApp Service URL: $QA_WEBAPP_SERVICE_URL"
           

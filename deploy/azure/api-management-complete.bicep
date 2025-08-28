@@ -29,7 +29,7 @@ param skuCount int = 1
 param backendServiceUrl string
 
 @description('QA WebApp service URL')
-param qaWebappServiceUrl string = 'http://20.233.172.149'
+param qaWebappServiceUrl string = 'http://74.162.182.223'
 
 @description('Location for all resources.')
 param location string = resourceGroup().location
