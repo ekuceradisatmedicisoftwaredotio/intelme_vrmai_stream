@@ -344,6 +344,9 @@ jobs:
           echo "WEBHOOK_URL=$WEBHOOK_URL" >> $GITHUB_ENV
           echo "APIM_NAME=$APIM_NAME" >> $GITHUB_ENV
           
+          # Store APIM name for health checks
+          echo "APIM_NAME=$APIM_NAME" >> $GITHUB_ENV
+          
       - name: Update webhook documentation
         run: |
           echo "📝 Updating webhook documentation with new HTTPS endpoint..."
@@ -364,6 +367,96 @@ jobs:
           git add . || true
           git commit -m "ci: Update webhook URLs to HTTPS endpoint from API Management" || echo "No changes to commit"
           git push origin main || echo "Push failed or no changes"
+          
+      - name: Post-Deployment Health Checks
+        run: |
+          echo "🏥 Starting post-deployment health checks..."
+          
+          # Get current LoadBalancer IP
+          echo "🔍 Checking current LoadBalancer IP..."
+          CURRENT_IP=$(kubectl get service -n qa streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+          echo "📍 Current LoadBalancer IP: $CURRENT_IP"
+          
+          # Test backend directly
+          echo "🔍 Testing backend connectivity..."
+          if curl -s "http://$CURRENT_IP/" | grep -q "doctype html"; then
+            echo "✅ Backend is accessible and responding"
+          else
+            echo "❌ Backend is not responding correctly"
+            exit 1
+          fi
+          
+          # Test APIM endpoints
+          echo "🔍 Testing APIM endpoints..."
+          APIM_NAME="$APIM_NAME"
+          
+          # Test QA webapp through APIM
+          if curl -s "https://$APIM_NAME.azure-api.net/qa/" | grep -q "doctype html"; then
+            echo "✅ QA webapp accessible through APIM"
+          else
+            echo "❌ QA webapp not accessible through APIM - APIM routing issue detected"
+            echo "🔧 Attempting to fix APIM routing..."
+            
+            # Update APIM backend URL to current IP
+            az apim api update --resource-group rmdev-rg --service-name $APIM_NAME --api-id qa-webapp --service-url "http://$CURRENT_IP"
+            echo "✅ APIM backend URL updated to: http://$CURRENT_IP"
+            
+            # Wait for APIM to propagate changes
+            echo "⏳ Waiting for APIM changes to propagate..."
+            sleep 30
+            
+            # Test again
+            if curl -s "https://$APIM_NAME.azure-api.net/qa/" | grep -q "doctype html"; then
+              echo "✅ QA webapp now accessible through APIM after fix"
+            else
+              echo "❌ APIM routing still broken after fix - deployment failed"
+              exit 1
+            fi
+          fi
+          
+          # Test webhook endpoint
+          if curl -s "https://$APIM_NAME.azure-api.net/webhooks/elevenlabs" -X POST -d '{"test": "data"}' | grep -q "Missing signature"; then
+            echo "✅ Webhook endpoint accessible and properly rejecting invalid requests"
+          else
+            echo "❌ Webhook endpoint not working correctly"
+            exit 1
+          fi
+          
+          echo "🎉 All health checks passed! Deployment is healthy."
+          
+      - name: Rollback on Health Check Failure
+        if: failure()
+        run: |
+          echo "🚨 Health checks failed! Initiating rollback..."
+          
+          # Get the previous working image
+          echo "🔍 Finding previous working deployment..."
+          PREVIOUS_IMAGE=$(kubectl get deployment -n qa streamllm -o jsonpath='{.spec.template.spec.containers[0].image}' | sed 's/:.*/:latest/')
+          
+          if [ -n "$PREVIOUS_IMAGE" ]; then
+            echo "🔄 Rolling back to: $PREVIOUS_IMAGE"
+            
+            # Rollback deployment
+            kubectl rollout undo deployment/streamllm -n qa
+            echo "✅ Rollback initiated"
+            
+            # Wait for rollback to complete
+            kubectl rollout status deployment/streamllm -n qa --timeout=300s
+            echo "✅ Rollback completed"
+            
+            # Test rollback
+            sleep 30
+            if curl -s "https://$APIM_NAME.azure-api.net/qa/" | grep -q "doctype html"; then
+              echo "✅ Rollback successful - system is working again"
+            else
+              echo "❌ Rollback failed - manual intervention required"
+              exit 1
+            fi
+          else
+            echo "❌ No previous deployment found for rollback"
+            echo "🚨 Manual intervention required!"
+            exit 1
+          fi
           
   qa_webapp_deploy:
     runs-on: ubuntu-latest
