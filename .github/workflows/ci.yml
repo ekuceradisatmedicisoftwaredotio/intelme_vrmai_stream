@@ -300,7 +300,6 @@ jobs:
           echo "✅ Cleanup completed"
           
       - name: Deploy API Management (No VNet - Developer SKU)
-        needs: [qa_webapp_deploy]
         run: |
           echo "🚀 Deploying Azure API Management without VNet (Developer SKU limitation)"
           echo "📍 Backend Service: http://$BACKEND_IP"
@@ -308,9 +307,9 @@ jobs:
           DEPLOYMENT_NAME="apim-no-vnet-$(date +%s)"
           BACKEND_SERVICE_URL="http://$BACKEND_IP"
           
-          # Use QA webapp IP from previous job output
-          echo "🔍 Using QA webapp IP from deployment output..."
-          QA_WEBAPP_IP="${{ needs.qa_webapp_deploy.outputs.qa_webapp_ip }}"
+          # Get QA webapp IP for API Management
+          echo "🔍 Getting QA webapp IP for API Management..."
+          QA_WEBAPP_IP=$(kubectl get service -n qa streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "20.174.50.102")
           QA_WEBAPP_SERVICE_URL="http://$QA_WEBAPP_IP"
           echo "📍 QA WebApp Service URL: $QA_WEBAPP_SERVICE_URL"
           
