@@ -168,26 +168,50 @@ async def index() -> HTMLResponse:
     // Initialize WebSocket connection
     function initWebSocket() {
       // WebSocket must connect directly to backend (not through APIM)
-      // Use the current LoadBalancer IP for WebSocket connections
-      const wsUrl = 'ws://74.162.195.162/ws';
+      // Try multiple connection methods for reliability
+      const wsUrls = [
+        'ws://74.162.195.162/ws',  // Current LoadBalancer IP
+        'ws://74.162.192.97/ws',   // Previous IP (fallback)
+        'ws://20.174.50.102/ws'    // Another fallback IP
+      ];
       
-      websocket = new WebSocket(wsUrl);
+      let currentUrlIndex = 0;
       
-      websocket.onopen = function() {
-        updateConnectionStatus(true);
-        debug('WebSocket connected');
-      };
+      function tryConnect() {
+        if (currentUrlIndex >= wsUrls.length) {
+          debug('All WebSocket URLs failed. Retrying in 5 seconds...');
+          setTimeout(initWebSocket, 5000);
+          return;
+        }
+        
+        const wsUrl = wsUrls[currentUrlIndex];
+        debug('Attempting WebSocket connection to: ' + wsUrl);
+        
+        websocket = new WebSocket(wsUrl);
+        
+        websocket.onopen = function() {
+          updateConnectionStatus(true);
+          debug('WebSocket connected to: ' + wsUrl);
+        };
+        
+        websocket.onclose = function() {
+          updateConnectionStatus(false);
+          debug('WebSocket disconnected from: ' + wsUrl);
+          // Try next URL
+          currentUrlIndex++;
+          setTimeout(tryConnect, 1000);
+        };
+        
+        websocket.onerror = function(error) {
+          debug('WebSocket error on ' + wsUrl + ': ' + error);
+          // Try next URL
+          currentUrlIndex++;
+          setTimeout(tryConnect, 1000);
+        };
+      }
       
-      websocket.onclose = function() {
-        updateConnectionStatus(false);
-        debug('WebSocket disconnected');
-        // Reconnect after 3 seconds
-        setTimeout(initWebSocket, 3000);
-      };
-      
-      websocket.onerror = function(error) {
-        debug('WebSocket error: ' + error);
-      };
+      tryConnect();
+    }
       
       websocket.onmessage = function(event) {
         const data = JSON.parse(event.data);
@@ -203,10 +227,21 @@ async def index() -> HTMLResponse:
       if (connected) {
         status.className = 'status-indicator status-connected';
         text.textContent = 'Connected - Ready for live updates';
+        debug('WebSocket status: Connected');
       } else {
         status.className = 'status-indicator status-disconnected';
         text.textContent = 'Disconnected - Reconnecting...';
+        debug('WebSocket status: Disconnected');
       }
+    }
+    
+    function debug(message) {
+      const debugElement = document.getElementById('debug');
+      const time = new Date().toLocaleTimeString();
+      const logEntry = `[${time}] ${message}\n`;
+      debugElement.textContent += logEntry;
+      debugElement.scrollTop = debugElement.scrollHeight;
+      console.log(message);
     }
 
     function handleRealtimeUpdate(data) {
