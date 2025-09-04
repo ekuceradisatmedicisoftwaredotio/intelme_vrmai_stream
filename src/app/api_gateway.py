@@ -697,6 +697,196 @@ async def elevenlabs_webhook(request: Request, x_elevenlabs_signature: Optional[
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.post("/api/outcall")
+async def api_outcall(request: Request) -> Dict[str, Any]:
+    """API endpoint for outbound calls (used by QA webapp)"""
+    try:
+        data = await request.json()
+        phone = data.get("phone")
+        
+        if not phone:
+            raise HTTPException(status_code=400, detail="Phone number is required")
+        
+        if not elevenlabs_enabled or not elevenlabs_client:
+            raise HTTPException(status_code=503, detail="ElevenLabs not configured")
+        
+        call_id = await elevenlabs_client.start_outbound_call(
+            phone=phone, 
+            agent_id=settings.elevenlabs_agent_id
+        )
+        
+        return {"callId": call_id, "phone": phone}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/calls/{call_id}/status")
+async def api_call_status(call_id: str) -> Dict[str, Any]:
+    """Get call status (used by QA webapp)"""
+    # For now, return a basic status - this would need to be implemented
+    # with actual ElevenLabs call status checking
+    return {"status": "active", "callId": call_id, "duration": "N/A"}
+
+@app.get("/")
+async def root() -> HTMLResponse:
+    """QA webapp interface for ElevenLabs testing"""
+    html = """
+<!doctype html>
+<html>
+<head>
+  <meta charset='utf-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1'/>
+  <title>ElevenLabs Live Call Testing</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 2rem; background: #f8fafc; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .card { padding: 1.5rem; border: 1px solid #e2e8f0; border-radius: 12px; background: white; margin-bottom: 1.5rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+    input { width: 100%; padding: 0.75rem; font-size: 1rem; border-radius: 8px; border: 1px solid #d1d5db; }
+    button { margin-top: 0.75rem; padding: 0.6rem 1rem; font-size: 1rem; border-radius: 8px; border: 0; background: #10b981; color: #fff; cursor: pointer; }
+    button:disabled { background: #94a3b8; cursor: not-allowed; }
+    button.danger { background: #ef4444; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 8px; overflow: auto; font-size: 0.875rem; }
+    .status-indicator { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+    .status-connected { background: #10b981; }
+    .status-disconnected { background: #ef4444; }
+    .log-entry { margin-bottom: 0.5rem; }
+    .log-time { color: #6b7280; }
+    .log-level { font-weight: bold; }
+    .log-level.info { color: #10b981; }
+    .log-level.error { color: #ef4444; }
+    .log-level.warning { color: #f59e0b; }
+    .transcript-entry { margin-bottom: 1rem; padding: 0.75rem; background: #f9fafb; border-radius: 8px; }
+    .transcript-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+    .transcript-sender { font-weight: bold; }
+    .transcript-time { color: #6b7280; font-size: 0.875rem; }
+    .transcript-text { margin-bottom: 0.5rem; }
+    .transcript-metadata { font-size: 0.75rem; color: #6b7280; }
+  </style>
+</head>
+<body>
+  <div class='container'>
+    <h1>🎤 ElevenLabs Live Call Testing</h1>
+    
+    <div class='grid'>
+      <div class='card'>
+        <h2>📞 Outbound Call</h2>
+        <input type='tel' id='phoneNumber' placeholder='+1234567890' />
+        <button onclick='makeCall()'>Start Call</button>
+        <div id='callStatus'></div>
+      </div>
+      
+      <div class='card'>
+        <h2>📊 Call Status</h2>
+        <div id='statusDisplay'>No active calls</div>
+        <button onclick='refreshStatus()'>Refresh Status</button>
+      </div>
+    </div>
+    
+    <div class='card'>
+      <h2>📝 Live Transcripts</h2>
+      <div id='transcripts'></div>
+    </div>
+    
+    <div class='card'>
+      <h2>📋 System Logs</h2>
+      <div id='logs'></div>
+    </div>
+  </div>
+
+  <script>
+    let currentCallId = null;
+    let logs = [];
+    let transcripts = [];
+    
+    function log(level, message) {
+      const time = new Date().toLocaleTimeString();
+      const entry = { level, message, time };
+      logs.push(entry);
+      
+      const logsDiv = document.getElementById('logs');
+      const logEntry = document.createElement('div');
+      logEntry.className = 'log-entry';
+      logEntry.innerHTML = `
+        <span class='log-time'>[${time}]</span>
+        <span class='log-level ${level}'>[${level.toUpperCase()}]</span>
+        <span>${message}</span>
+      `;
+      logsDiv.appendChild(logEntry);
+      logsDiv.scrollTop = logsDiv.scrollHeight;
+    }
+    
+    async function makeCall() {
+      const phoneNumber = document.getElementById('phoneNumber').value;
+      if (!phoneNumber) {
+        log('error', 'Phone number is required');
+        return;
+      }
+      
+      log('info', `Initiating call to ${phoneNumber}`);
+      
+      try {
+        const response = await fetch('/api/outcall', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: phoneNumber })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+          currentCallId = result.callId;
+          log('info', `Call initiated successfully. Call ID: ${currentCallId}`);
+          document.getElementById('callStatus').innerHTML = `<p>✅ Call started: ${currentCallId}</p>`;
+        } else {
+          log('error', `Call failed: ${result.detail || 'Unknown error'}`);
+          document.getElementById('callStatus').innerHTML = `<p>❌ Call failed</p>`;
+        }
+      } catch (error) {
+        log('error', `Network error: ${error.message}`);
+        document.getElementById('callStatus').innerHTML = `<p>❌ Network error</p>`;
+      }
+    }
+    
+    async function refreshStatus() {
+      if (!currentCallId) {
+        document.getElementById('statusDisplay').textContent = 'No active calls';
+        return;
+      }
+      
+      try {
+        const response = await fetch(`/api/calls/${currentCallId}/status`);
+        const status = await response.json();
+        
+        if (response.ok) {
+          document.getElementById('statusDisplay').innerHTML = `
+            <p><strong>Call ID:</strong> ${currentCallId}</p>
+            <p><strong>Status:</strong> ${status.status || 'Unknown'}</p>
+            <p><strong>Duration:</strong> ${status.duration || 'N/A'}</p>
+          `;
+          log('info', `Status updated: ${status.status}`);
+        } else {
+          log('error', `Failed to get status: ${status.detail}`);
+        }
+      } catch (error) {
+        log('error', `Failed to get status: ${error.message}`);
+      }
+    }
+    
+    // Initialize
+    log('info', 'ElevenLabs Live Call Testing interface loaded');
+    
+    // Auto-refresh status every 5 seconds if there's an active call
+    setInterval(() => {
+      if (currentCallId) {
+        refreshStatus();
+      }
+    }, 5000);
+  </script>
+</body>
+</html>
+    """
+    return HTMLResponse(html)
+
 @app.get("/health")
 async def health() -> Dict[str, str]:
     return {"status": "ok"}
