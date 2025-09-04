@@ -5,7 +5,7 @@ image:
 
 replicaCount: 1
 
-containerPort: 8001
+containerPort: 8000
 
 resources:
   requests:
@@ -39,7 +39,7 @@ secretEnv:
 probes:
   enabled: true
   path: /
-  port: 8001
+  port: 8000
   liveness:
     initialDelaySeconds: 10
     periodSeconds: 10
@@ -59,7 +59,7 @@ probes:
 service:
   type: LoadBalancer
   port: 80
-  targetPort: 8001
+  targetPort: 8000
   annotations: {}
 
 ingress:
