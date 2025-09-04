@@ -242,3 +242,4 @@ Hit endpoints:
 # Force rebuild for outcall fix
 # Add comprehensive logging for outcall debugging
 # Fix pipeline deployment namespace and release name
+# Fix pipeline by hardcoding namespace and release names to avoid variable override issues

@@ -89,12 +89,12 @@ stages:
                 echo "Get AKS credentials..."
                 az aks get-credentials -g $(RG_NAME) -n $(AKS_NAME) --overwrite-existing
 
-                echo "Ensure namespace $(NAMESPACE) exists..."
-                kubectl create namespace $(NAMESPACE) --dry-run=client -o yaml | kubectl apply -f -
+                echo "Ensure namespace qa exists..."
+                kubectl create namespace qa --dry-run=client -o yaml | kubectl apply -f -
 
                 echo "Sync k8s secret..."
-                kubectl -n $(NAMESPACE) delete secret streamllm-secrets --ignore-not-found
-                kubectl -n $(NAMESPACE) create secret generic streamllm-secrets \
+                kubectl -n qa delete secret streamllm-secrets --ignore-not-found
+                kubectl -n qa create secret generic streamllm-secrets \
                   --from-literal=OPENAI--API--KEY="$OPENAI_VAR" \
                   --from-literal=PINECONE--API--KEY="$PINECONE_VAR" \
                   --from-literal=AZURE--SERVICE--BUS--CONNECTION="$SB_VAR" \
@@ -105,24 +105,24 @@ stages:
                   --from-literal=ELEVENLABS--WEBHOOK--SECRET="$ELEVENLABS_WEBHOOK_SECRET"
 
                 echo "Helm upgrade..."
-                helm upgrade --install $(CHART_RELEASE) $(CHART_PATH) \
-                  --namespace $(NAMESPACE) \
-                  --set image.repository=$ACR_LOGIN/$(IMAGE_NAME) \
+                helm upgrade --install streamllm-qa deploy/helm \
+                  --namespace qa \
+                  --set image.repository=$ACR_LOGIN/streamllm \
                   --set image.tag=$IMG_TAG \
                   --atomic --wait --timeout 5m \
-                  -f $(CHART_PATH)/values-dev.yaml
+                  -f deploy/helm/values-dev.yaml
 
                 echo "Wait for rollout..."
-                kubectl -n $(NAMESPACE) rollout status deploy/$(CHART_RELEASE) --timeout=300s
+                kubectl -n qa rollout status deploy/streamllm-qa --timeout=300s
 
                 echo "Sync APIM policies to prevent drift..."
                 export APIM_NAME=streamllm-apim
-                export BACKEND_URL="http://$(kubectl -n $(NAMESPACE) get svc $(CHART_RELEASE) -o jsonpath='{.status.loadBalancer.ingress[0].ip}')"
+                export BACKEND_URL="http://$(kubectl -n qa get svc streamllm-qa -o jsonpath='{.status.loadBalancer.ingress[0].ip}')"
                 bash scripts/sync_apim_policies.sh
 
                 echo "Smoke check /health..."
                 # Get service external IP
-                LB_IP=$(kubectl -n $(NAMESPACE) get svc $(CHART_RELEASE) -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+                LB_IP=$(kubectl -n qa get svc streamllm-qa -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
                 if [ -n "$LB_IP" ]; then
                   curl -sf "http://$LB_IP/health" || echo "Health check failed (non-blocking)"
                 else
