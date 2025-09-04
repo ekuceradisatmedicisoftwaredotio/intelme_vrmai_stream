@@ -243,3 +243,4 @@ Hit endpoints:
 # Add comprehensive logging for outcall debugging
 # Fix pipeline deployment namespace and release name
 # Fix pipeline by hardcoding namespace and release names to avoid variable override issues
+# Completely remove variable dependencies to fix rollback loop

@@ -79,15 +79,15 @@ stages:
                 ELEVENLABS_WEBHOOK_SECRET=$(az keyvault secret show --vault-name $(KV_NAME) -n ELEVENLABS--WEBHOOK--SECRET --query value -o tsv || echo "")
 
                 echo "Resolve ACR login server..."
-                ACR_LOGIN=$(az acr show -n $(ACR_NAME) --query loginServer -o tsv)
+                ACR_LOGIN=$(az acr show -n rmdevacr30204 --query loginServer -o tsv)
                 IMG_TAG=${BUILD_SOURCEVERSION:0:7}
-                IMG=$ACR_LOGIN/$(IMAGE_NAME):$IMG_TAG
+                IMG=$ACR_LOGIN/streamllm:$IMG_TAG
 
                 echo "ACR build: $IMG"
-                az acr build -r $(ACR_NAME) -t $IMG .
+                az acr build -r rmdevacr30204 -t $IMG .
 
                 echo "Get AKS credentials..."
-                az aks get-credentials -g $(RG_NAME) -n $(AKS_NAME) --overwrite-existing
+                az aks get-credentials -g rmdev-rg -n rmdev-aks --overwrite-existing
 
                 echo "Ensure namespace qa exists..."
                 kubectl create namespace qa --dry-run=client -o yaml | kubectl apply -f -
