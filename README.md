@@ -237,3 +237,4 @@ Hit endpoints:
 - POST `http://localhost:8000/analyze/window`
 - POST `http://localhost:8000/rm-copy/update` # Force rebuild
 # Force complete rebuild
+# Deploy complete API with all routes
