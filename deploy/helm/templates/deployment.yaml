@@ -1,16 +1,16 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: streamllm
+  name: {{ include "streamllm.fullname" . }}
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      app: streamllm
+      {{- include "streamllm.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        app: streamllm
+        {{- include "streamllm.selectorLabels" . | nindent 8 }}
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8000"
