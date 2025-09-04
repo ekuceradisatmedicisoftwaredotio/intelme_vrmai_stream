@@ -10,9 +10,9 @@ variables:
   ACR_NAME: rmdevacr30204
   RG_NAME: rmdev-rg
   AKS_NAME: rmdev-aks
-  NAMESPACE: app-dev
+  NAMESPACE: qa
   CHART_PATH: deploy/helm
-  CHART_RELEASE: streamllm
+  CHART_RELEASE: streamllm-qa
   KV_NAME: rmdev-kv
   IMAGE_NAME: streamllm
 

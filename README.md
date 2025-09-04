@@ -241,3 +241,4 @@ Hit endpoints:
 # Fix outcall API parameter
 # Force rebuild for outcall fix
 # Add comprehensive logging for outcall debugging
+# Fix pipeline deployment namespace and release name
