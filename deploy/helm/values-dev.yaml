@@ -5,6 +5,8 @@ image:
 
 replicaCount: 2
 
+containerPort: 8001
+
 resources:
   requests:
     cpu: 200m
@@ -63,7 +65,7 @@ probes:
 service:
   type: LoadBalancer
   port: 80
-  targetPort: 8000
+  targetPort: 8001
   annotations: {}
   # For Azure LoadBalancer, set type: LoadBalancer and optionally loadBalancerIP
   loadBalancerIP: ""
