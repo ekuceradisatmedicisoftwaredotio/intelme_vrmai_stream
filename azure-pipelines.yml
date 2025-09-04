@@ -29,6 +29,7 @@ stages:
               python3 -m pip install --upgrade pip
               python3 -m pip install -r requirements_mvp.txt
               python3 -m pip install pytest
+              export ELEVENLABS_WEBHOOK_STRICT=1
               pytest -q tests
             displayName: Install deps and run pytest
   - stage: BuildAndDeploy
