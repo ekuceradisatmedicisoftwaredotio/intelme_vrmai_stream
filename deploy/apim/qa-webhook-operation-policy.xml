@@ -1,0 +1,20 @@
+<policies>
+  <inbound>
+    <base />
+    <!-- Preserve original body for HMAC verification -->
+    <set-variable name="rawBody" value="@(context.Request.Body.As<string>(preserveContent: true))" />
+    <!-- No transformations; pass through signature header unchanged -->
+    <forward-request />
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>
+
+

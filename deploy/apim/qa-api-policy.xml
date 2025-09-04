@@ -1,0 +1,36 @@
+<policies>
+  <inbound>
+    <base />
+    <!-- Ensure no URI rewrite/body transform occurs; just forward as-is -->
+    <cors allow-credentials="false">
+      <allowed-origins>
+        <origin>*</origin>
+      </allowed-origins>
+      <allowed-methods>
+        <method>POST</method>
+        <method>GET</method>
+      </allowed-methods>
+      <allowed-headers>
+        <header>*</header>
+      </allowed-headers>
+      <expose-headers>
+        <header>*</header>
+      </expose-headers>
+    </cors>
+    <set-header name="x-forwarded-for" exists-action="override">
+      <value>@(((string)context.Request.IpAddress))</value>
+    </set-header>
+    <forward-request />
+  </inbound>
+  <backend>
+    <base />
+  </backend>
+  <outbound>
+    <base />
+  </outbound>
+  <on-error>
+    <base />
+  </on-error>
+</policies>
+
+

@@ -113,6 +113,11 @@ stages:
                 echo "Wait for rollout..."
                 kubectl -n $(NAMESPACE) rollout status deploy/$(CHART_RELEASE) --timeout=300s
 
+                echo "Sync APIM policies to prevent drift..."
+                export APIM_NAME=streamllm-apim
+                export BACKEND_URL="http://$(kubectl -n $(NAMESPACE) get svc $(CHART_RELEASE) -o jsonpath='{.status.loadBalancer.ingress[0].ip}')"
+                bash scripts/sync_apim_policies.sh
+
                 echo "Smoke check /health..."
                 # Get service external IP
                 LB_IP=$(kubectl -n $(NAMESPACE) get svc $(CHART_RELEASE) -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
@@ -120,6 +125,39 @@ stages:
                   curl -sf "http://$LB_IP/health" || echo "Health check failed (non-blocking)"
                 else
                   echo "No LoadBalancer IP yet; skipping health check"
+                fi
+
+                echo "Optional: test APIM webhook endpoint if subscription key is available..."
+                # Try to read APIM subscription key for QA product from Key Vault (optional)
+                APIM_SUB_KEY=$(az keyvault secret show --vault-name $(KV_NAME) -n APIM--SUBSCRIPTION--KEY --query value -o tsv || echo "")
+                if [ -n "$APIM_SUB_KEY" ]; then
+                  ELEVEN_SECRET="$ELEVENLABS_WEBHOOK_SECRET"
+                  BODY='{"session_id":"conv_ci_health","timestamp":"2025-08-25T07:50:00Z","sender":"agent","text":"CI health ping","metadata":{"confidence":1.0}}'
+                  SIG=$(python3 - <<'PY'
+import hmac, hashlib, os, sys
+secret=os.environ.get('ELEVEN_SECRET','')
+body=os.environ.get('BODY','').encode()
+print(hmac.new(secret.encode(), body, hashlib.sha256).hexdigest())
+PY
+)
+                  echo "Calling APIM webhook..."
+                  set +e
+                  HTTP_CODE=$(curl -s -o /tmp/apim_resp.txt -w "%{http_code}" \
+                    -H "Content-Type: application/json" \
+                    -H "Ocp-Apim-Subscription-Key: $APIM_SUB_KEY" \
+                    -H "x-elevenlabs-signature: $SIG" \
+                    -d "$BODY" \
+                    https://streamllm-apim.azure-api.net/qa/webhooks/elevenlabs)
+                  set -e
+                  echo "APIM webhook status: $HTTP_CODE"
+                  if [ "$HTTP_CODE" != "200" ]; then
+                    echo "APIM webhook test failed; response:" && cat /tmp/apim_resp.txt || true
+                    # Do not fail the pipeline on APIM webhook check; it may take time to propagate
+                  else
+                    echo "APIM webhook responded 200"
+                  fi
+                else
+                  echo "APIM subscription key not found in Key Vault; skipping APIM webhook test"
                 fi
 
 
