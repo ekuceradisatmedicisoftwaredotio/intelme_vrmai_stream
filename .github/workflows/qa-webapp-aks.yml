@@ -39,7 +39,7 @@ jobs:
       AKS_NAME: ${{ secrets.AKS_NAME }}
       NAMESPACE: qa
       CHART_PATH: deploy/helm
-      CHART_RELEASE: qa-webapp
+      CHART_RELEASE: streamllm-qa
     steps:
       - uses: actions/checkout@v4
       - name: Azure login
@@ -91,7 +91,7 @@ jobs:
           TAG='${{ needs.build.outputs.tag }}'
           helm upgrade --install "$CHART_RELEASE" "$CHART_PATH" \
             -n "$NAMESPACE" \
-            --set image.repository="$SERVER/streamllm-qa" \
+            --set image.repository="$SERVER/streamllm" \
             --set image.tag="$TAG" \
             --set containerPort=8001 \
             -f "$CHART_PATH/values-qa.yaml" \
