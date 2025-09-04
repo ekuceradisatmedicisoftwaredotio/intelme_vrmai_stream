@@ -72,12 +72,17 @@ class ElevenLabsClient:
         
         This method initiates a real phone call to the specified number.
         """
+        logger.info(f"ElevenLabsClient.start_outbound_call called with phone_number={phone_number}")
+        
         if not self._connected:
+            logger.info("Not connected, calling connect()")
             await self.connect()
 
         if phone_number is None:
             phone_number = self.settings.elevenlabs_default_number or ""
+            logger.info(f"Using default phone number: {phone_number}")
         if not phone_number:
+            logger.error("No phone number provided and no default set")
             raise ValueError("phone_number not provided and ELEVENLABS_OUTBOUND_NUMBER not set")
 
         if not self._api_key or not self._client_instance:

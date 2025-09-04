@@ -240,3 +240,4 @@ Hit endpoints:
 # Deploy complete API with all routes
 # Fix outcall API parameter
 # Force rebuild for outcall fix
+# Add comprehensive logging for outcall debugging

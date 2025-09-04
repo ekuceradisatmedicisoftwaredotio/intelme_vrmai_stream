@@ -704,19 +704,33 @@ async def api_outcall(request: Request) -> Dict[str, Any]:
         data = await request.json()
         phone = data.get("phone")
         
+        logger.info(f"API outcall request received: phone={phone}, data={data}")
+        
         if not phone:
+            logger.warning("Phone number is required but not provided")
             raise HTTPException(status_code=400, detail="Phone number is required")
         
         if not elevenlabs_enabled or not elevenlabs_client:
+            logger.error("ElevenLabs not configured - enabled={enabled}, client={client}".format(
+                enabled=elevenlabs_enabled, client=elevenlabs_client is not None
+            ))
             raise HTTPException(status_code=503, detail="ElevenLabs not configured")
         
+        logger.info(f"Calling elevenlabs_client.start_outbound_call with phone_number={phone}")
+        
+        # Check the method signature before calling
+        import inspect
+        sig = inspect.signature(elevenlabs_client.start_outbound_call)
+        logger.info(f"Method signature: {sig}")
+        
         call_id = await elevenlabs_client.start_outbound_call(
-            phone=phone, 
-            agent_id=settings.elevenlabs_agent_id
+            phone_number=phone
         )
         
+        logger.info(f"Outbound call successful: call_id={call_id}")
         return {"callId": call_id, "phone": phone}
     except Exception as e:
+        logger.error(f"API outcall error: {type(e).__name__}: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/calls/{call_id}/status")
