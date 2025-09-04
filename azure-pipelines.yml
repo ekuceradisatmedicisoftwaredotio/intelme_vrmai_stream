@@ -31,7 +31,7 @@ stages:
               python3 -m pip install pytest
               export ELEVENLABS_WEBHOOK_STRICT=1
               # Run only unit/integration tests here; defer E2E to post-deploy
-              pytest -q tests -k 'not qa_webapp_e2e'
+              pytest -q tests -k 'not e2e'
             displayName: Install deps and run pytest
   - stage: BuildAndDeploy
     displayName: Build image and deploy to AKS

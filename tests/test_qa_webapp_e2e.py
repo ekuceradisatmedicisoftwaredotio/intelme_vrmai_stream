@@ -9,6 +9,7 @@ import time
 from typing import Dict, Any
 
 
+@pytest.mark.e2e
 class TestQAWebAppE2E:
     """End-to-end tests for QA WebApp functionality"""
     
@@ -131,6 +132,7 @@ class TestQAWebAppE2E:
         assert "initWebSocket" in html_content, "WebSocket initialization function should be present"
 
 
+@pytest.mark.e2e
 class TestInfrastructureHealth:
     """Tests for infrastructure health and stability"""
     
