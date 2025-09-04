@@ -41,9 +41,9 @@ jobs:
       RG_NAME: ${{ secrets.RG_NAME || 'rmdev-rg' }}
       AKS_NAME: ${{ secrets.AKS_NAME || 'rmdev-aks' }}
       KV_NAME: ${{ secrets.KV_NAME || 'rmdev-kv' }}
-      NAMESPACE: app-dev
+      NAMESPACE: qa
       CHART_PATH: deploy/helm
-      CHART_RELEASE: streamllm
+      CHART_RELEASE: streamllm-qa
       IMAGE_NAME: streamllm
     steps:
       - name: Checkout
@@ -206,8 +206,8 @@ jobs:
           set -euo pipefail
           echo "Waiting for LoadBalancer external IP..."
           for i in {1..60}; do
-            EXTERNAL_IP=$(kubectl -n "$NAMESPACE" get svc streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)
-            HOSTNAME=$(kubectl -n "$NAMESPACE" get svc streamllm -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)
+            EXTERNAL_IP=$(kubectl -n "$NAMESPACE" get svc streamllm-qa -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)
+            HOSTNAME=$(kubectl -n "$NAMESPACE" get svc streamllm-qa -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)
             if [ -n "$EXTERNAL_IP" ] || [ -n "$HOSTNAME" ]; then
               URL="http://${EXTERNAL_IP:-$HOSTNAME}"
               echo "App URL: $URL"
@@ -217,7 +217,7 @@ jobs:
             sleep 5
           done
           echo "Timed out waiting for external IP/hostname. Check service status:"
-          kubectl -n "$NAMESPACE" get svc streamllm -o wide || true
+          kubectl -n "$NAMESPACE" get svc streamllm-qa -o wide || true
 
       - name: Diagnose failed rollout
         if: failure()
@@ -242,38 +242,6 @@ jobs:
             kubectl -n "$NAMESPACE" logs "$P" --tail=200 || true
           done
 
-      - name: Deploy to AKS
-        run: |
-          az aks get-credentials --resource-group rmdev-rg --name rmdev-aks --overwrite-existing
-          helm upgrade --install streamllm deploy/helm --namespace app-dev --create-namespace --values deploy/helm/values-dev.yaml
-          
-      - name: Wait for AKS LoadBalancer IP
-        run: |
-          echo "⏳ Waiting for AKS LoadBalancer to get external IP..."
-          for i in {1..60}; do
-            EXTERNAL_IP=$(kubectl -n app-dev get svc streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)
-            HOSTNAME=$(kubectl -n app-dev get svc streamllm -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>/dev/null || true)
-            if [ -n "$EXTERNAL_IP" ] || [ -n "$HOSTNAME" ]; then
-              if [ -n "$EXTERNAL_IP" ]; then
-                BACKEND_IP="$EXTERNAL_IP"
-                echo "✅ Got LoadBalancer IP: $BACKEND_IP"
-              else
-                # Resolve hostname to IP
-                BACKEND_IP=$(nslookup "$HOSTNAME" | grep -A1 "Name:" | grep "Address:" | awk '{print $2}' | tail -1)
-                echo "✅ Resolved hostname to IP: $BACKEND_IP"
-              fi
-              echo "BACKEND_IP=$BACKEND_IP" >> $GITHUB_ENV
-              break
-            fi
-            echo "⏳ Waiting... attempt $i/60"
-            sleep 10
-          done
-          
-          if [ -z "$BACKEND_IP" ]; then
-            echo "❌ Failed to get LoadBalancer IP after 10 minutes"
-            kubectl -n app-dev get svc streamllm -o wide
-            exit 1
-          fi
           
       - name: Clean up old conflicting resources
         run: |
@@ -309,7 +277,7 @@ jobs:
           
           # Get QA webapp IP for API Management
           echo "🔍 Getting QA webapp IP for API Management..."
-          QA_WEBAPP_IP=$(kubectl get service -n qa streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "20.174.50.102")
+          QA_WEBAPP_IP=$(kubectl get service -n qa streamllm-qa -o jsonpath='{.status.loadBalancer.ingress[0].ip}' 2>/dev/null || echo "20.174.50.102")
           QA_WEBAPP_SERVICE_URL="http://$QA_WEBAPP_IP"
           echo "📍 QA WebApp Service URL: $QA_WEBAPP_SERVICE_URL"
           
@@ -422,8 +390,8 @@ jobs:
           
           # Clean up conflicting resources from previous deployments
           echo "🧹 Cleaning up conflicting resources..."
-          kubectl delete service streamllm -n qa --ignore-not-found
-          kubectl delete deployment streamllm -n qa --ignore-not-found
+          kubectl delete service streamllm-qa -n qa --ignore-not-found
+          kubectl delete deployment streamllm-qa -n qa --ignore-not-found
           kubectl delete helmrelease qa-webapp -n qa --ignore-not-found 2>/dev/null || true
           
           # Get secrets from Key Vault and create Kubernetes secret (with better error handling)
@@ -479,7 +447,7 @@ jobs:
           
           # Get the current LoadBalancer IP and set it as output
           echo "🔍 Getting current LoadBalancer IP..."
-          CURRENT_IP=$(kubectl get service -n qa streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+          CURRENT_IP=$(kubectl get service -n qa streamllm-qa -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
           echo "📍 Current LoadBalancer IP: $CURRENT_IP"
           echo "qa_webapp_ip=$CURRENT_IP" >> $GITHUB_OUTPUT
           
@@ -491,7 +459,7 @@ jobs:
           
           # Get current LoadBalancer IP
           echo "🔍 Checking current LoadBalancer IP..."
-          CURRENT_IP=$(kubectl get service -n qa streamllm -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+          CURRENT_IP=$(kubectl get service -n qa streamllm-qa -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
           echo "📍 Current LoadBalancer IP: $CURRENT_IP"
           
           # Test backend directly
@@ -548,17 +516,17 @@ jobs:
           
           # Get the previous working image
           echo "🔍 Finding previous working deployment..."
-          PREVIOUS_IMAGE=$(kubectl get deployment -n qa streamllm -o jsonpath='{.spec.template.spec.containers[0].image}' | sed 's/:.*/:latest/')
+          PREVIOUS_IMAGE=$(kubectl get deployment -n qa streamllm-qa -o jsonpath='{.spec.template.spec.containers[0].image}' | sed 's/:.*/:latest/')
           
           if [ -n "$PREVIOUS_IMAGE" ]; then
             echo "🔄 Rolling back to: $PREVIOUS_IMAGE"
             
             # Rollback deployment
-            kubectl rollout undo deployment/streamllm -n qa
+            kubectl rollout undo deployment/streamllm-qa -n qa
             echo "✅ Rollback initiated"
             
             # Wait for rollback to complete
-            kubectl rollout status deployment/streamllm -n qa --timeout=300s
+            kubectl rollout status deployment/streamllm-qa -n qa --timeout=300s
             echo "✅ Rollback completed"
             
             # Test rollback
