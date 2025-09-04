@@ -40,6 +40,10 @@ class Settings:
     # Public URL for webhooks
     public_base_url: str = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000")
 
+    # LangSmith (optional)
+    langsmith_api_key: Optional[str] = None
+    langsmith_project: Optional[str] = None
+
 
 def load_settings() -> Settings:
     return Settings(
@@ -63,4 +67,6 @@ def load_settings() -> Settings:
         elevenlabs_webhook_secret=os.getenv("ELEVENLABS_WEBHOOK_SECRET"),
         elevenlabs_agent_id=os.getenv("ELEVENLABS_AGENT_ID"),
         public_base_url=os.getenv("PUBLIC_BASE_URL", "http://localhost:8000"),
+        langsmith_api_key=os.getenv("LANGSMITH_API_KEY"),
+        langsmith_project=os.getenv("LANGSMITH_PROJECT"),
     )

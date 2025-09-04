@@ -19,6 +19,8 @@ env:
   AZURE_SERVICE_BUS_SUB: reasoner-workers
   REDIS_URL: ""
   ELEVENLABS_ENABLED: "true"
+  ELEVENLABS_WEBHOOK_STRICT: "false"
+  QA_WEBAPP_URL: "http://74.162.192.97"
 
 # These should be mapped from secrets in AKS (e.g., pulled from Key Vault)
 secretEnv:

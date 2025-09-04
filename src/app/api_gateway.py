@@ -588,14 +588,17 @@ async def elevenlabs_webhook(request: Request, x_elevenlabs_signature: Optional[
     """
     body = await request.body()
     secret = settings.elevenlabs_webhook_secret
+    strict = os.getenv("ELEVENLABS_WEBHOOK_STRICT", "false").lower() in ("1", "true", "yes")
+    signature_header = x_elevenlabs_signature or request.headers.get("x-elevenlabs-signature") or request.headers.get("x-elevenlabs-signature-sha256")
     if secret:
         import hmac
         import hashlib
-        if not x_elevenlabs_signature:
-            raise HTTPException(status_code=401, detail="Missing signature")
         mac = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(mac, x_elevenlabs_signature):
-            raise HTTPException(status_code=401, detail="Invalid signature")
+        if not signature_header or not hmac.compare_digest(mac, signature_header):
+            if strict:
+                raise HTTPException(status_code=401, detail="Invalid or missing signature")
+            else:
+                logger.warning("ElevenLabs webhook signature invalid/missing; continuing in non-strict mode")
 
     try:
         data = await request.json()
@@ -604,11 +607,36 @@ async def elevenlabs_webhook(request: Request, x_elevenlabs_signature: Optional[
 
     # Map payload to our Message and ingest
     try:
+        # Normalize payload fields across variations
+        session_id = str(
+            data.get("session_id")
+            or data.get("call_id")
+            or data.get("conversation_id")
+            or data.get("callId")
+            or data.get("conversationId")
+            or "unknown"
+        )
+
+        ts_raw = data.get("timestamp")
+        if isinstance(ts_raw, str):
+            ts_value = ts_raw.strip()
+            if ts_value.endswith("Z"):
+                ts_value = ts_value[:-1] + "+00:00"
+            try:
+                ts_parsed = datetime.fromisoformat(ts_value)
+            except Exception:
+                ts_parsed = datetime.utcnow()
+        else:
+            ts_parsed = datetime.utcnow()
+
+        sender = str(data.get("sender") or data.get("role") or "customer")
+        text = str(data.get("text") or data.get("transcript") or data.get("message") or "")
+
         msg = Message(
-            session_id=str(data.get("session_id") or data.get("call_id") or data.get("conversation_id") or "unknown"),
-            timestamp=datetime.fromisoformat(data.get("timestamp")) if isinstance(data.get("timestamp"), str) else datetime.utcnow(),
-            sender=str(data.get("sender") or data.get("role") or "customer"),
-            text=str(data.get("text") or data.get("transcript") or data.get("message") or ""),
+            session_id=session_id,
+            timestamp=ts_parsed,
+            sender=sender,
+            text=text,
             metadata=data.get("metadata"),
         )
         

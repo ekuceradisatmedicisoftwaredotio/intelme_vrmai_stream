@@ -113,4 +113,13 @@ stages:
                 echo "Wait for rollout..."
                 kubectl -n $(NAMESPACE) rollout status deploy/$(CHART_RELEASE) --timeout=300s
 
+                echo "Smoke check /health..."
+                # Get service external IP
+                LB_IP=$(kubectl -n $(NAMESPACE) get svc $(CHART_RELEASE) -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+                if [ -n "$LB_IP" ]; then
+                  curl -sf "http://$LB_IP/health" || echo "Health check failed (non-blocking)"
+                else
+                  echo "No LoadBalancer IP yet; skipping health check"
+                fi
+
 

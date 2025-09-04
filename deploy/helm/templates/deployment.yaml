@@ -69,6 +69,10 @@ spec:
               value: {{ .Values.env.AZURE_SERVICE_BUS_SUB | quote }}
             - name: ELEVENLABS_ENABLED
               value: {{ .Values.env.ELEVENLABS_ENABLED | quote }}
+            - name: ELEVENLABS_WEBHOOK_STRICT
+              value: {{ .Values.env.ELEVENLABS_WEBHOOK_STRICT | quote }}
+            - name: QA_WEBAPP_URL
+              value: {{ .Values.env.QA_WEBAPP_URL | quote }}
             - name: ELEVENLABS_OUTBOUND_NUMBER
               valueFrom:
                 secretKeyRef:

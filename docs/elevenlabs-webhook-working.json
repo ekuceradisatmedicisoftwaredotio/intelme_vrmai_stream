@@ -1,0 +1,82 @@
+{
+  "type": "webhook",
+  "name": "StreamLLMTranscriptWebhook",
+  "description": "Use this webhook to provide a stream of agent and customer conversations and metadata to the backend system.   ",
+  "disable_interruptions": false,
+  "assignments": [],
+  "api_schema": {
+    "url": "https://streamllm-apim.azure-api.net/qa/webhooks/elevenlabs",
+    "method": "POST",
+    "path_params_schema": [],
+    "query_params_schema": [],
+    "request_body_schema": {
+      "id": "body",
+      "type": "object",
+      "description": "{\n  \"session_id\": \"conv_3801k3g1zxc3e1s9qbyzty3qecgx\", \n  \"timestamp\": \"2025-08-25T07:50:10Z\",\n  \"sender\": \"agent\",\n  \"text\": \"Great! I can help you with that. What's your current rate?\",\n  \"metadata\": {\n    \"confidence\": 1.0,\n    \"language\": \"en\", \n    \"duration_seconds\": 8\n  }\n}",
+      "properties": [
+        {
+          "id": "text",
+          "type": "string",
+          "value_type": "llm_prompt",
+          "description": "Extract the turn conversation by a speaker, agent or customer.",
+          "dynamic_variable": "",
+          "constant_value": "",
+          "required": true
+        },
+        {
+          "id": "session_id",
+          "type": "string",
+          "value_type": "dynamic_variable",
+          "description": "",
+          "dynamic_variable": "conversation_id",
+          "constant_value": "",
+          "required": true
+        },
+        {
+          "id": "sender",
+          "type": "string",
+          "value_type": "dynamic_variable",
+          "description": "",
+          "dynamic_variable": "speaker_type",
+          "constant_value": "",
+          "required": true
+        },
+        {
+          "id": "timestamp",
+          "type": "string",
+          "value_type": "dynamic_variable",
+          "description": "",
+          "dynamic_variable": "current_timestamp",
+          "constant_value": "",
+          "required": true
+        }
+      ],
+      "required": false,
+      "value_type": "llm_prompt"
+    },
+    "request_headers": [
+      {
+        "type": "value",
+        "name": "x-elevenlabs-signature",
+        "value": "webhook-secret-d2211b59ae580c8e865adfb026df5be5"
+      },
+      {
+        "type": "value",
+        "name": "Content-Type",
+        "value": "application/json"
+      }
+    ],
+    "auth_connection": null
+  },
+  "response_timeout_secs": 20,
+  "force_pre_tool_speech": "auto",
+  "dynamic_variables": {
+    "dynamic_variable_placeholders": {
+      "conversation_id": "",
+      "speaker_type": "",
+      "current_timestamp": ""
+    }
+  }
+}
+
+
