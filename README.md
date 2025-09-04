@@ -235,4 +235,4 @@ Hit endpoints:
 - POST `http://localhost:8000/ingest/event`
 - POST `http://localhost:8000/ingest/flush/{session_id}`
 - POST `http://localhost:8000/analyze/window`
-- POST `http://localhost:8000/rm-copy/update` 
+- POST `http://localhost:8000/rm-copy/update` # Force rebuild
