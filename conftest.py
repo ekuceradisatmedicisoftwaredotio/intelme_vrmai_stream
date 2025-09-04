@@ -42,9 +42,9 @@ def pytest_collection_modifyitems(config, items):
         return
     skip_e2e = pytest.mark.skip(reason="E2E/network tests skipped by default; set RUN_E2E=1 to enable")
     for item in items:
-        # Skip tests under simulation/ and docs/ by default (network/real API usage)
+        # Skip tests under simulation/, docs/, and E2E tests by default (network/real API usage)
         path = str(item.fspath)
-        if "/simulation/" in path or "/docs/" in path:
+        if "/simulation/" in path or "/docs/" in path or "test_qa_webapp_e2e.py" in path:
             item.add_marker(skip_e2e)
 
 
