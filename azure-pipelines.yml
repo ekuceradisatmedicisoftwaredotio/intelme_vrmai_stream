@@ -104,6 +104,9 @@ stages:
                   --from-literal=ELEVENLABS--OUTBOUND--NUMBER="$ELEVENLABS_OUTBOUND_NUMBER" \
                   --from-literal=ELEVENLABS--WEBHOOK--SECRET="$ELEVENLABS_WEBHOOK_SECRET"
 
+                echo "Force cleanup old release to stop rollback loop..."
+                helm uninstall streamllm -n app-dev --ignore-not-found || true
+                
                 echo "Helm upgrade..."
                 helm upgrade --install streamllm-qa deploy/helm \
                   --namespace qa \
