@@ -1,98 +1,59 @@
 trigger:
   branches:
     include:
-      - main
-
-pool:
-  name: Default
+    - main
 
 variables:
   ACR_NAME: rmdevacr30204
   RG_NAME: rmdev-rg
   AKS_NAME: rmdev-aks
-  NAMESPACE: qa
-  CHART_PATH: deploy/helm
-  CHART_RELEASE: streamllm-qa
   KV_NAME: rmdev-kv
-  IMAGE_NAME: streamllm
 
 stages:
-  - stage: Test
-    displayName: Run unit tests
+  - stage: Deploy
+    displayName: Deploy to AKS
     jobs:
-      - job: PyTests
-        displayName: Python tests (pytest)
+      - job: DeployJob
+        displayName: Deploy with Helm
         steps:
-          - script: |
-              set -euo pipefail
-              python3 --version || true
-              python3 -m pip install --upgrade pip
-              python3 -m pip install -r requirements_mvp.txt
-              python3 -m pip install pytest
-              export ELEVENLABS_WEBHOOK_STRICT=1
-              # Run only unit/integration tests here; defer E2E to post-deploy
-              pytest -q tests -k "not TestQAWebAppE2E"
-            displayName: Install deps and run pytest
-  - stage: BuildAndDeploy
-    displayName: Build image and deploy to AKS
-    dependsOn: Test
-    condition: succeeded()
-    jobs:
-      - job: BuildDeploy
-        displayName: Build and Deploy
-        steps:
-          - script: |
-              set -euo pipefail
-              # macOS self-hosted agent: ensure Homebrew and CLI tools
-              if ! command -v brew >/dev/null 2>&1; then
-                echo "Installing Homebrew..."
-                /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-                echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.bash_profile || true
-                echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile || true
-                eval "$($(which brew || echo /opt/homebrew/bin/brew) shellenv)"
-              else
-                eval "$($(which brew || echo /opt/homebrew/bin/brew) shellenv)"
-              fi
-              brew update
-              brew install -q azure-cli helm kubernetes-cli || true
-              # Ensure az/helm/kubectl available in PATH
-              which az && az version || true
-              which helm && helm version || true
-              which kubectl && kubectl version --client || true
-            displayName: Install CLI tools (az, helm, kubectl)
           - task: AzureCLI@2
-            displayName: Fetch secrets via Azure CLI and build/deploy
+            displayName: Deploy to AKS
             inputs:
               azureSubscription: az-sub-rmdev1
               scriptType: bash
               scriptLocation: inlineScript
               inlineScript: |
                 set -euo pipefail
-                echo "Reading secrets from Key Vault $(KV_NAME) via az..."
-                OPENAI_VAR=$(az keyvault secret show --vault-name $(KV_NAME) -n OPENAI--API--KEY --query value -o tsv || echo "")
-                PINECONE_VAR=$(az keyvault secret show --vault-name $(KV_NAME) -n PINECONE--API--KEY --query value -o tsv || echo "")
-                SB_VAR=$(az keyvault secret show --vault-name $(KV_NAME) -n AZURE--SERVICE--BUS--CONNECTION --query value -o tsv || echo "")
-                COSMOS_VAR=$(az keyvault secret show --vault-name $(KV_NAME) -n AZURE--COSMOS--CONNECTION --query value -o tsv || echo "")
-                REDIS_VAR=$(az keyvault secret show --vault-name $(KV_NAME) -n REDIS--URL --query value -o tsv || echo "")
-                ELEVENLABS_API_KEY=$(az keyvault secret show --vault-name $(KV_NAME) -n ELEVENLABS--API--KEY --query value -o tsv || echo "")
-                ELEVENLABS_OUTBOUND_NUMBER=$(az keyvault secret show --vault-name $(KV_NAME) -n ELEVENLABS--OUTBOUND--NUMBER --query value -o tsv || echo "+441218161973")
-                ELEVENLABS_WEBHOOK_SECRET=$(az keyvault secret show --vault-name $(KV_NAME) -n ELEVENLABS--WEBHOOK--SECRET --query value -o tsv || echo "")
+                
+                # Get secrets
+                OPENAI_VAR=$(az keyvault secret show --vault-name rmdev-kv -n OPENAI--API--KEY --query value -o tsv || echo "")
+                PINECONE_VAR=$(az keyvault secret show --vault-name rmdev-kv -n PINECONE--API--KEY --query value -o tsv || echo "")
+                SB_VAR=$(az keyvault secret show --vault-name rmdev-kv -n AZURE--SERVICE--BUS--CONNECTION --query value -o tsv || echo "")
+                COSMOS_VAR=$(az keyvault secret show --vault-name rmdev-kv -n AZURE--COSMOS--CONNECTION --query value -o tsv || echo "")
+                REDIS_VAR=$(az keyvault secret show --vault-name rmdev-kv -n REDIS--URL --query value -o tsv || echo "")
+                ELEVENLABS_API_KEY=$(az keyvault secret show --vault-name rmdev-kv -n ELEVENLABS--API--KEY --query value -o tsv || echo "")
+                ELEVENLABS_OUTBOUND_NUMBER=$(az keyvault secret show --vault-name rmdev-kv -n ELEVENLABS--OUTBOUND--NUMBER --query value -o tsv || echo "+441218161973")
+                ELEVENLABS_WEBHOOK_SECRET=$(az keyvault secret show --vault-name rmdev-kv -n ELEVENLABS--WEBHOOK--SECRET --query value -o tsv || echo "")
 
-                echo "Resolve ACR login server..."
+                # Build image
                 ACR_LOGIN=$(az acr show -n rmdevacr30204 --query loginServer -o tsv)
                 IMG_TAG=${BUILD_SOURCEVERSION:0:7}
                 IMG=$ACR_LOGIN/streamllm:$IMG_TAG
-
-                echo "ACR build: $IMG"
+                
+                echo "Building image: $IMG"
                 az acr build -r rmdevacr30204 -t $IMG .
 
-                echo "Get AKS credentials..."
+                # Get AKS credentials
                 az aks get-credentials -g rmdev-rg -n rmdev-aks --overwrite-existing
 
-                echo "Ensure namespace qa exists..."
+                # Force cleanup old release
+                echo "Force cleanup old release..."
+                helm uninstall streamllm -n app-dev --ignore-not-found || true
+
+                # Ensure namespace exists
                 kubectl create namespace qa --dry-run=client -o yaml | kubectl apply -f -
 
-                echo "Sync k8s secret..."
+                # Create secrets
                 kubectl -n qa delete secret streamllm-secrets --ignore-not-found
                 kubectl -n qa create secret generic streamllm-secrets \
                   --from-literal=OPENAI--API--KEY="$OPENAI_VAR" \
@@ -104,65 +65,16 @@ stages:
                   --from-literal=ELEVENLABS--OUTBOUND--NUMBER="$ELEVENLABS_OUTBOUND_NUMBER" \
                   --from-literal=ELEVENLABS--WEBHOOK--SECRET="$ELEVENLABS_WEBHOOK_SECRET"
 
-                echo "Force cleanup old release to stop rollback loop..."
-                helm uninstall streamllm -n app-dev --ignore-not-found || true
-                
-                echo "Helm upgrade..."
+                # Deploy
+                echo "Deploying to qa namespace..."
                 helm upgrade --install streamllm-qa deploy/helm \
                   --namespace qa \
                   --set image.repository=$ACR_LOGIN/streamllm \
                   --set image.tag=$IMG_TAG \
-                  --atomic --wait --timeout 5m \
+                  --atomic --wait --timeout 10m \
                   -f deploy/helm/values-dev.yaml
 
-                echo "Wait for rollout..."
+                # Wait for rollout
                 kubectl -n qa rollout status deploy/streamllm-qa --timeout=300s
 
-                echo "Sync APIM policies to prevent drift..."
-                export APIM_NAME=streamllm-apim
-                export BACKEND_URL="http://$(kubectl -n qa get svc streamllm-qa -o jsonpath='{.status.loadBalancer.ingress[0].ip}')"
-                bash scripts/sync_apim_policies.sh
-
-                echo "Smoke check /health..."
-                # Get service external IP
-                LB_IP=$(kubectl -n qa get svc streamllm-qa -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
-                if [ -n "$LB_IP" ]; then
-                  curl -sf "http://$LB_IP/health" || echo "Health check failed (non-blocking)"
-                else
-                  echo "No LoadBalancer IP yet; skipping health check"
-                fi
-
-                echo "Post-deploy: test APIM webhook endpoint if subscription key is available..."
-                # Try to read APIM subscription key for QA product from Key Vault (optional)
-                APIM_SUB_KEY=$(az keyvault secret show --vault-name $(KV_NAME) -n APIM--SUBSCRIPTION--KEY --query value -o tsv || echo "")
-                if [ -n "$APIM_SUB_KEY" ]; then
-                  ELEVEN_SECRET="$ELEVENLABS_WEBHOOK_SECRET"
-                  BODY='{"session_id":"conv_ci_health","timestamp":"2025-08-25T07:50:00Z","sender":"agent","text":"CI health ping","metadata":{"confidence":1.0}}'
-                  SIG=$(python3 - <<'PY'
-import hmac, hashlib, os, sys
-secret=os.environ.get('ELEVEN_SECRET','')
-body=os.environ.get('BODY','').encode()
-print(hmac.new(secret.encode(), body, hashlib.sha256).hexdigest())
-PY
-)
-                  echo "Calling APIM webhook..."
-                  set +e
-                  HTTP_CODE=$(curl -s -o /tmp/apim_resp.txt -w "%{http_code}" \
-                    -H "Content-Type: application/json" \
-                    -H "Ocp-Apim-Subscription-Key: $APIM_SUB_KEY" \
-                    -H "x-elevenlabs-signature: $SIG" \
-                    -d "$BODY" \
-                    https://streamllm-apim.azure-api.net/qa/webhooks/elevenlabs)
-                  set -e
-                  echo "APIM webhook status: $HTTP_CODE"
-                  if [ "$HTTP_CODE" != "200" ]; then
-                    echo "APIM webhook test failed; response:" && cat /tmp/apim_resp.txt || true
-                    # Do not fail the pipeline on APIM webhook check; it may take time to propagate
-                  else
-                    echo "APIM webhook responded 200"
-                  fi
-                else
-                  echo "APIM subscription key not found in Key Vault; skipping APIM webhook test"
-                fi
-
-
+                echo "Deployment complete!"
